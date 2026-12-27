@@ -49,13 +49,26 @@ When Gemini is enabled, Bixu prompts, saved summaries and extracted upload text 
 Set the environment variables (use Secret Manager for keys). Cloud Run's disk is temporary, so set `DATABASE_URL`;
 for Cloud SQL, attach the instance and use its socket path in the URL.
 
-## Add real projects
-All 48 bundled projects are **fictional** and their links are placeholders. To add verified ones:
+## Import real hackathon records
+All 48 bundled projects are **fictional** and their links are placeholders. A statewise winners dataset is provided as `hackvault_india_statewise_2024_2026_india_winners.csv`.
+
+Preview its import first (dry-run; no CSV records are written):
+
+    npm run import:csv -- hackvault_india_statewise_2024_2026_india_winners.csv
+
+Apply the validated upsert explicitly:
+
+    npm run import:csv -- hackvault_india_statewise_2024_2026_india_winners.csv --apply
+
+The importer preserves college, city, state, source type, source URL, event, year and award text. Missing audiences/features are left empty instead of being fabricated. Rows without a project title, valid year, state or source URL are rejected with row numbers; review and correct those in the source CSV before re-running. Imports use stable source-derived IDs and update matching rows on re-run. Imported records are not independently verified by HackVault: `GitHub claim` sources are explicitly retained as that source type.
+
+The current CSV contains 76 rows; 63 qualify for import and 13 are rejected because 12 lack a project title and one lacks a usable year. State pins use approximate state-capital map anchors; the original city text is retained on project pages.
+
+The JSON importer remains available for curated records:
 
     npm run import -- projects.json
 
-Each item: `title, description, problem, audience, features[], tech[], domain, event, year, achievement, team,
-githubUrl (or null), sourceUrl`. Run it while the server is stopped if you use the embedded database.
+Each JSON item: `title, description, problem, audience, features[], tech[], domain, event, year, achievement, team, githubUrl (or null), sourceUrl`.
 
 ## Scoring
 Candidates: 30 nearest vectors (pgvector) plus 30 full-text hits. Score: semantic 45%, keyword 15%, problem 15%,
