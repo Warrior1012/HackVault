@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, MemoryRouter, Link, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import './styles.css';
@@ -14,10 +14,12 @@ const NAV = [['/app', 'Dashboard'], ['/app/check', 'Idea Checker'], ['/app/archi
 function Shell() {
   const { user, logout, config, demo } = useAuth();
   const [open, setOpen] = useState(false);
+  const demoStarted = useRef(false);
 
   // Local/demo mode opens as a guest demo session instead of forcing a sign-in screen.
   useEffect(() => {
-    if (!user && config.auth !== 'firebase') {
+    if (!user && config.auth !== 'firebase' && !demoStarted.current) {
+      demoStarted.current = true;
       void demo();
     }
   }, [user, config.auth, demo]);
@@ -63,7 +65,7 @@ createRoot(document.getElementById('root')!).render(
       <Router>
         <Routes>
           <Route path="/" element={<Landing />} />
-          <Route path="/signin" element={<SignIn />} />
+          <Route path="/signin" element={<Landing />} />
           <Route path="/app" element={<Shell />}>
             <Route index element={<Dashboard />} />
             <Route path="check" element={<Check />} />
