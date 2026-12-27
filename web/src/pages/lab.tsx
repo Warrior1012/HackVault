@@ -62,6 +62,7 @@ export function IdeaLab() {
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, busy]);
   useEffect(() => { if (threadId) { try { localStorage.setItem('hv-bixu-thread', threadId); } catch { /* storage blocked */ } } }, [threadId]);
   useEffect(() => { if (restoreExistingThread.current && history.data?.length) { setMessages([START, ...history.data.map((m) => ({ role: m.role, content: m.content, sources: m.sources }))]); restoreExistingThread.current = false; } }, [history.data]);
+  useEffect(() => { if (restoreExistingThread.current && history.error) { restoreExistingThread.current = false; setThreadId(undefined); try { localStorage.removeItem('hv-bixu-thread'); } catch { /* storage blocked */ } } }, [history.error]);
 
   const send = async (value = text) => {
     const message = value.trim();
