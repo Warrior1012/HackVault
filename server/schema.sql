@@ -60,16 +60,37 @@ CREATE TABLE IF NOT EXISTS uploaded_documents (
   FOREIGN KEY (idea_id, user_id) REFERENCES saved_ideas (id, user_id) ON DELETE CASCADE);
 CREATE INDEX IF NOT EXISTS documents_idea ON uploaded_documents (idea_id);
 
+CREATE TABLE IF NOT EXISTS bixu_threads (
+  id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id,user_id)
+);
+CREATE INDEX IF NOT EXISTS bixu_threads_user_updated ON bixu_threads (user_id,updated_at DESC);
+CREATE TABLE IF NOT EXISTS bixu_messages (
+  id text PRIMARY KEY, thread_id text NOT NULL, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role text NOT NULL CHECK (role IN ('user','assistant')), content text NOT NULL,
+  sources jsonb NOT NULL DEFAULT '[]'::jsonb, created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (thread_id,user_id) REFERENCES bixu_threads (id,user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS bixu_messages_thread_time ON bixu_messages (thread_id,created_at);
+CREATE TABLE IF NOT EXISTS bixu_memories (
+  id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title text NOT NULL, summary text NOT NULL CHECK (length(summary) <= 2000),
+  consent_at timestamptz NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bixu_memories_user ON bixu_memories (user_id,created_at DESC);
+
+
 -- Row-level security: user requests run as this role, which sees only its own rows.
 DO $$ BEGIN CREATE ROLE hackvault_app NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 GRANT hackvault_app TO CURRENT_USER;
 GRANT USAGE ON SCHEMA public TO hackvault_app;
 GRANT SELECT ON projects, hackathon_events, project_embeddings TO hackvault_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON teams, team_members, idea_checks, similarity_results, saved_ideas, uploaded_documents TO hackvault_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON teams, team_members, idea_checks, similarity_results, saved_ideas, uploaded_documents, bixu_threads, bixu_messages, bixu_memories TO hackvault_app;
 -- Versions are append-only: no UPDATE, and rows disappear only when the whole idea is deleted.
 GRANT SELECT, INSERT ON idea_versions TO hackvault_app;
 DO $$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['teams','team_members','idea_checks','similarity_results','saved_ideas','idea_versions','uploaded_documents'] LOOP
+  FOREACH t IN ARRAY ARRAY['teams','team_members','idea_checks','similarity_results','saved_ideas','idea_versions','uploaded_documents','bixu_threads','bixu_messages','bixu_memories'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS owner_only ON %I', t);
