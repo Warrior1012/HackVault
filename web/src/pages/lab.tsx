@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { request } from '../backend';
-import { ErrorBox, PageTitle, Spinner } from '../ui';
+import { ErrorBox, PageTitle, Spinner, useLoad } from '../ui';
 import { emptyDraft, IdeaForm, type Draft } from './form';
 import type { Idea, Report } from '../../../shared/types';
 
