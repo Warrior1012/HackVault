@@ -6,7 +6,7 @@ import { emptyDraft, IdeaForm, type Draft } from './form';
 import type { Idea, Report } from '../../../shared/types';
 
 type Source = { title: string; reason: string };
-type ChatMessage = { role: 'user' | 'assistant'; content: string; takeaways?: string[]; sources?: Source[]; followUps?: string[]; mode?: string };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; takeaways?: string[]; sources?: Source[]; followUps?: string[]; mode?: string; notice?: string };
 type ThreadMessage = { id: string; role: 'user' | 'assistant'; content: string; sources: Source[]; createdAt: string };
 type Memory = { id: string; title: string; summary: string; createdAt: string };
 type Extracted = {
@@ -69,10 +69,10 @@ export function IdeaLab() {
     setMessages((old) => [...old, { role: 'user', content: message }]);
     setBusy(true);
     try {
-      const reply = await request<{ threadId: string; answer: string; takeaways: string[]; sources: Source[]; followUps: string[]; mode: string }>(
+      const reply = await request<{ threadId: string; answer: string; takeaways: string[]; sources: Source[]; followUps: string[]; mode: string; notice?: string }>(
         'POST', '/bixu/chat', { threadId, message });
       setThreadId(reply.threadId);
-      setMessages((old) => [...old, { role: 'assistant', content: reply.answer, takeaways: reply.takeaways, sources: reply.sources, followUps: reply.followUps, mode: reply.mode }]);
+      setMessages((old) => [...old, { role: 'assistant', content: reply.answer, takeaways: reply.takeaways, sources: reply.sources, followUps: reply.followUps, mode: reply.mode, notice: reply.notice }]);
     } catch (e: any) {
       setError(e.message);
       setMessages((old) => [...old, { role: 'assistant', content: 'I could not complete that reply. Your message was not used to update any model weights. Please retry.' }]);
@@ -157,6 +157,7 @@ export function IdeaLab() {
               <article className={`max-w-[88%] min-w-0 rounded-2xl p-4 ${m.role==='user'?'bg-sky-500/15 text-snow':'border border-line bg-ink/70'}`}>
                 <p className="whitespace-pre-wrap text-sm leading-7">{m.content}</p>
                 {!!m.takeaways?.length && <ul className="mt-3 space-y-2 border-t border-line pt-3 text-sm">{m.takeaways.map((x,j)=><li key={j} className="flex gap-2"><span className="text-sky-300">•</span><span>{x}</span></li>)}</ul>}
+                {m.notice && <p className="mt-3 border-t border-line pt-3 text-xs text-amber-200">{m.notice}</p>}
                 {!!m.sources?.length && <div className="mt-3 border-t border-line pt-3"><p className="eyebrow mb-2">Retrieved project context</p>{m.sources.map((s)=><div key={s.title} className="mb-2 text-xs"><b>{s.title}</b><p className="mt-0.5 text-mist">{s.reason}</p></div>)}</div>}
                 {m.role==='assistant' && <div className="mt-3 flex flex-wrap items-center gap-2"><button className="text-xs text-sky-300 hover:underline" onClick={()=>speak([m.content,...(m.takeaways??[])].join('. '))}>Read aloud</button><span className="text-[10px] text-mist">{m.mode==='gemini'?'Gemini · grounded prompt':'Rules fallback'}</span></div>}
                 {!!m.followUps?.length && <div className="mt-3 flex flex-wrap gap-2">{m.followUps.map((x)=><button key={x} className="chip cursor-pointer hover:border-sky-400/50" onClick={()=>send(x)}>{x}</button>)}</div>}
