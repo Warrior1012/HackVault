@@ -65,5 +65,6 @@ export async function insertProject(q: Q, p: Project, publishedBy: string | null
 }
 
 export const PROJECT_COLUMNS = `p.id, p.slug, p.title, p.description, p.problem, p.audience, p.features, p.tech, p.domain,
-  e.name AS event, p.year, p.achievement, p.team_name AS team, p.github_url AS "githubUrl", p.source_url AS "sourceUrl", p.is_demo AS "isDemo"`;
+  e.name AS event, p.year, p.achievement, p.team_name AS team, p.github_url AS "githubUrl", p.source_url AS "sourceUrl", p.is_demo AS "isDemo",
+  p.college AS college, p.city AS city, p.state AS state, p.source_type AS "sourceType"`;
 export const PROJECT_FROM = 'projects p JOIN hackathon_events e ON e.id = p.event_id';
