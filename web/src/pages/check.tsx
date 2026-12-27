@@ -13,6 +13,9 @@ export function Check() {
   const [draft, setDraft] = useState<Draft>(() => { try { return { ...emptyDraft, ...JSON.parse(localStorage.getItem(DRAFT_KEY) ?? '{}') }; } catch { return emptyDraft; } });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [extracting, setExtracting] = useState(false);
+  const [extractError, setExtractError] = useState('');
+  const [extractInfo, setExtractInfo] = useState<{ verifiedFields: string[]; missingFields: string[]; notice: string } | null>(null);
   const nav = useNavigate();
   useEffect(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* storage blocked */ } }, [draft]);
   const analyze = async (idea: Idea) => {
@@ -20,12 +23,31 @@ export function Check() {
     try { const r = await request<Report>('POST', '/checks', idea); nav(`/app/report/${r.id}`); }
     catch (e: any) { setError(e.message); setBusy(false); }
   };
+  const inspect = async (file?: File) => {
+    if (!file) return;
+    setExtracting(true); setExtractError(''); setExtractInfo(null);
+    try {
+      const result = await request<{title:string;problem:string;audience:string;solution:string;features:string[];tech:string[];domain:string;verifiedFields:string[];missingFields:string[];notice:string}>(
+        'POST', `/bixu/inspect?filename=${encodeURIComponent(file.name)}`, file);
+      setDraft({ title:result.title,problem:result.problem,audience:result.audience,solution:result.solution,
+        features:result.features.join('\\n'),tech:result.tech.join(', '),domain:result.domain });
+      setExtractInfo(result);
+    } catch(e:any) { setExtractError(e.message); }
+    finally { setExtracting(false); }
+  };
   return (
     <>
       <PageTitle title="Idea Checker" sub="Your submission stays private. It is compared with the public index and is never added to it."
         actions={<><button className="btn btn-ghost" onClick={() => setDraft(toDraft(EXAMPLE))}>Load example</button><button className="btn btn-ghost" onClick={() => setDraft(emptyDraft)}>Clear</button></>} />
+      <section className="panel mb-5 flex flex-wrap items-center justify-between gap-4 p-4">
+        <div><h2 className="font-semibold">Import your project with Bixu</h2><p className="mt-1 text-xs text-mist">Upload a ZIP repository or TXT/Markdown brief. Gemini pre-fills only fields backed by quotes from your files.</p></div>
+        <label className="btn btn-ghost cursor-pointer">Upload ZIP / TXT<input className="sr-only" type="file" accept=".zip,.txt,.md,.mdx" onChange={(e)=>void inspect(e.target.files?.[0])}/></label>
+        {extracting && <Spinner label="Inspecting project files…" />}
+        {extractError && <div className="w-full"><ErrorBox message={extractError}/></div>}
+        {extractInfo && <div className="w-full border-t border-line pt-3"><p className="text-xs text-mist">{extractInfo.notice}</p><div className="mt-2 flex flex-wrap gap-2">{extractInfo.verifiedFields.map(x=><span key={x} className="chip !border-emerald-400/40 !text-emerald-300">Evidence found: {x}</span>)}{extractInfo.missingFields.map(x=><span key={x} className="chip !border-amber-400/40 !text-amber-200">Fill manually: {x}</span>)}</div></div>}
+      </section>
       {error && <div className="mb-4"><ErrorBox message={error} /></div>}
-      <div className="grid items-start gap-6 lg:grid-cols-[1fr_16rem]"><IdeaForm draft={draft} onChange={setDraft} onSubmit={analyze} busy={busy} submitLabel={busy ? 'Analyzing…' : 'Analyze idea'} />
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_16rem]"><IdeaForm draft={draft} onChange={setDraft} onSubmit={analyze} busy={busy||extracting} submitLabel={busy ? 'Analyzing…' : 'Analyze idea'} />
         <aside className="border-t-2 border-electric pt-3 text-sm text-mist"><h2 className="mb-2 text-base">How matching works</h2>
           <p>Your idea is compared with indexed records by text similarity and keywords. The report scores these parts:</p>
           <ul className="mt-2">{Object.entries(WEIGHTS).map(([k, v]) => <li key={k} className="flex justify-between border-b border-line py-1 capitalize"><span>{k}</span><span className="tabular-nums">{Math.round(v * 100)}%</span></li>)}</ul>
