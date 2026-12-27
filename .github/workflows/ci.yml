@@ -19,6 +19,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Smoke-test real CSV import and idempotent upsert
+        run: |
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "$temp_dir"' EXIT
+          DATA_DIR="$temp_dir" npm run import:csv -- ./hackvault_india_statewise_2024_2026_india_winners.csv --apply
+          second_run="$(DATA_DIR="$temp_dir" npm run import:csv -- ./hackvault_india_statewise_2024_2026_india_winners.csv --apply)"
+          printf '%s\\n' "$second_run"
+          echo "$second_run" | grep -Fq 'IMPORT COMPLETE: inserted 0, refreshed 63 records.'
       - name: Inspect real workbook structure (headers and counts only)
         if: github.event_name == 'push'
         run: |
