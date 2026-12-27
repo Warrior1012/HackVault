@@ -47,10 +47,16 @@ CREATE TABLE IF NOT EXISTS projects (
   problem text NOT NULL, audience text NOT NULL, features text[] NOT NULL, tech text[] NOT NULL,
   domain text NOT NULL, event_id int NOT NULL REFERENCES hackathon_events(id), year int NOT NULL,
   achievement text NOT NULL, team_name text NOT NULL, github_url text, source_url text,
+  college text, city text, state text, source_type text,
   is_demo boolean NOT NULL DEFAULT false, published_by text REFERENCES users(id) ON DELETE CASCADE,
   search tsvector NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS college text;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS city text;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS state text;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS source_type text;
 CREATE INDEX IF NOT EXISTS projects_search ON projects USING gin (search);
 CREATE INDEX IF NOT EXISTS projects_filters ON projects (domain, event_id, year, achievement);
+CREATE INDEX IF NOT EXISTS projects_state_year ON projects (state, year) WHERE state IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS project_embeddings (
   project_id text NOT NULL REFERENCES projects(id) ON DELETE CASCADE, model text NOT NULL,
