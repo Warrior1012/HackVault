@@ -42,13 +42,38 @@ function ruleReply(message: string, projects: ProjectContext[]): BixuReply {
     ];
   } else if (/winning|winner|idea|ideas|ideathon/.test(q)) {
     answer = 'I can help you generate competitive directions, but no idea can be guaranteed to win. Start with a specific user and a painful, demonstrable problem. Use these as prompts to validate, not as claims that they are original:';
-    takeaways = [
-      'Pick a narrow user group you can interview quickly.',
-      'Prefer a problem with a visible before/after demo and a measurable outcome.',
-      'Keep the MVP to one complete workflow; avoid adding AI where a deterministic rule is safer.',
-      'Check the index and external sources before claiming novelty.',
-      'Validate access to data, devices, APIs and users before committing to the idea.',
-    ];
+    const ideas = /climate|environment|sustain|energy|water|waste/.test(q)
+      ? [
+          'Campus food-waste exchange: predict surplus windows and coordinate verified pickup between cafeterias and local NGOs.',
+          'Water-leak evidence map: let residents submit geotagged photos and track verified repair status by ward.',
+          'Small-campus energy coach: detect unusual meter usage and show practical, explainable savings actions.',
+          'Heat-safe commute planner: map shaded routes and cooling points using verified local observations.',
+          'Reusable packaging loop: track container deposits and returns for a small campus or market pilot.',
+        ]
+      : /health|clinic|patient|medical/.test(q)
+      ? [
+          'Clinic follow-up navigator: help patients remember appointments and prepare questions for their clinician.',
+          'Medicine stock visibility: let clinics report stockouts and help nearby facilities coordinate availability.',
+          'Accessible discharge companion: turn clinician-approved instructions into plain-language checklists.',
+          'Rural care referral tracker: show referral status and missing paperwork without making clinical decisions.',
+          'Caregiver coordination board: share non-diagnostic task reminders with explicit patient permission.',
+        ]
+      : /education|student|school|learn/.test(q)
+      ? [
+          'Offline lab simulator: let students practise a constrained experiment and submit a reproducible lab log.',
+          'Peer skill exchange: match students for short, structured sessions based on skills they offer and need.',
+          'Assignment feedback map: cluster anonymous questions so teachers can spot confusing topics.',
+          'Accessible campus navigator: map verified step-free routes, ramps and lift outages.',
+          'Micro-internship board: connect local organisations with student teams for tightly scoped projects.',
+        ]
+      : [
+          'Queue transparency tool: give small service centres live wait estimates and a fair token workflow.',
+          'Accessibility issue map: collect verified barriers with status tracking and responsible-owner follow-up.',
+          'Local repair and borrow network: match nearby residents with repair skills and underused equipment.',
+          'Community document explainer: answer questions from approved local documents with paragraph citations.',
+          'Small-business stockout predictor: flag recurring stock gaps using a shop’s own historical records.',
+        ];
+    takeaways = ideas;
   } else if (/pitch|demo|presentation|judge|questions/.test(q)) {
     answer = 'Use a short, evidence-led demo: problem → user → working flow → measurable result → limitations. Rehearse the demo on a clean account and prepare a fallback recording.';
     takeaways = ['Open with the user pain, not the technology stack.', 'Show one end-to-end workflow in under 90 seconds.', 'State what is implemented versus mocked or planned.', 'Prepare answers about data sources, privacy, cost, failure modes and competitors.'];
