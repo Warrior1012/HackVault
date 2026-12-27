@@ -10,6 +10,7 @@ import { Dashboard } from './pages/earth';
 import { Archive, ProjectPage, Judge } from './pages/archive';
 import { Vault, IdeaPage } from './pages/vault';
 import { IdeaLab } from './pages/lab';
+import { TeamFinder, ChatPage, SettingsPage } from './pages/community';
 
 const I = (d: string) => <svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 const NAV: [string, string, string, string][] = [
@@ -19,6 +20,9 @@ const NAV: [string, string, string, string][] = [
   ['/app/judge', 'Judge View', 'M12 3v18M5 8l7-5 7 5M4 14l3-6 3 6a3 3 0 0 1-6 0zM14 14l3-6 3 6a3 3 0 0 1-6 0z', 'text-amber-400'],
   ['/app/archive', 'Winner Archive', 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z', 'text-emerald-400'],
   ['/app/vault', 'Idea Vault', 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18M9 15h6', 'text-sky-400'],
+  ['/app/teammates', 'Team Finder', 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0zm4 5a4 4 0 0 1 4 4v2m-1-15a4 4 0 0 1 0 8', 'text-emerald-300'],
+  ['/app/chat', 'Chats', 'M21 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-4-.9L3 21l1.9-5.5a9 9 0 0 1-.9-4A8.5 8.5 0 0 1 12.5 3H13a8.5 8.5 0 0 1 8 8v.5z', 'text-cyan-300'],
+  ['/app/settings', 'Profile & Settings', 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 3.1-.2-.1a1.7 1.7 0 0 0-1.8.2l-.1.1h-3.6l-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2.1-3.1-1.8.1-.2a1.7 1.7 0 0 0-.2-1.8l-.1-.1v-3.6l.2-.1a1.7 1.7 0 0 0 1-1.5l-.1-.2 1.8-3.1.2.1a1.7 1.7 0 0 0 1.8-.2l.1-.1h3.6l.1.2a1.7 1.7 0 0 0 1.5 1l.2-.1 3.1 1.8-.1.2a1.7 1.7 0 0 0 .2 1.8l.1.1v3.6z', 'text-amber-300'],
 ];
 
 function Shell() {
@@ -92,6 +96,9 @@ createRoot(document.getElementById('root')!).render(
             <Route index element={<Dashboard />} />
             <Route path="check" element={<Check />} />
             <Route path="lab" element={<IdeaLab />} />
+            <Route path="teammates" element={<TeamFinder />} />
+            <Route path="chat" element={<ChatPage />} />
+            <Route path="settings" element={<SettingsPage />} />
             <Route path="report/:id" element={<ReportPage />} />
             <Route path="archive" element={<Archive />} />
             <Route path="archive/:slug" element={<ProjectPage />} />
