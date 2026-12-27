@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Globe, REGIONS, type GlobePin, type GlobeStatus } from '../globe';
-import { EVENT_SITES } from '../geo';
+import { siteForProject } from '../geo';
 import { Badge, ErrorBox, fmt, Spinner, tone, useLoad } from '../ui';
 import type { Match, Project, Stats } from '../../../shared/types';
 
@@ -21,16 +21,22 @@ export function Dashboard() {
   const domains = useMemo(() => ['All', ...new Set((projects.data ?? []).map((p) => p.domain))], [projects.data]);
   const byEvent = useMemo(() => {
     const m = new Map<string, Project[]>();
-    (projects.data ?? []).filter((p) => domain === 'All' || p.domain === domain).forEach((p) => m.set(p.event, [...(m.get(p.event) ?? []), p]));
+    (projects.data ?? []).filter((p) => domain === 'All' || p.domain === domain).forEach((p) => {
+      const key = p.event + '::' + (p.state || 'demo');
+      m.set(key, [...(m.get(key) ?? []), p]);
+    });
     return m;
   }, [projects.data, domain]);
-  const pins = useMemo<GlobePin[]>(() => [...byEvent.entries()].flatMap(([event, list]) => {
-    const s = EVENT_SITES[event];
-    return s ? [{ id: event, lat: s.lat, lon: s.lon, color: COLORS.event, title: event, sub: `${s.city} · ${list.length} project${list.length === 1 ? '' : 's'}`, badge: list[0].isDemo ? 'Demo event' : 'Event' }] : [];
+  const pins = useMemo<GlobePin[]>(() => [...byEvent.entries()].flatMap(([key, list]) => {
+    const s = siteForProject(list[0]);
+    return s ? [{ id: key, lat: s.lat, lon: s.lon, color: COLORS.event, title: list[0].event,
+      sub: [s.city, s.state, `${list.length} project${list.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '),
+      badge: list[0].isDemo ? 'Demo event' : 'Imported records' }] : [];
   }), [byEvent]);
-  const unplaced = [...byEvent.entries()].filter(([e]) => !EVENT_SITES[e]).reduce((n, [, l]) => n + l.length, 0);
+  const unplaced = [...byEvent.entries()].filter(([, list]) => !siteForProject(list[0])).reduce((n, [, l]) => n + l.length, 0);
   const sel = picked ? byEvent.get(picked) : undefined;
-  const site = picked ? EVENT_SITES[picked] : undefined;
+  const site = sel ? siteForProject(sel[0]) : undefined;
+  const selectedEvent = sel?.[0]?.event;
 
   return (
     <section className="relative h-[calc(100vh-53px)] w-full overflow-hidden bg-ink lg:h-screen">
@@ -67,7 +73,7 @@ export function Dashboard() {
           ))}</ul>
         </div>
       )}
-      <p className="pointer-events-none absolute right-4 bottom-3 z-10 hidden text-right font-mono text-[10px] text-slate-500 md:block">Illustrative globe. Pin cities are placeholders for demo events.</p>
+      <p className="pointer-events-none absolute right-4 bottom-3 z-10 hidden max-w-sm text-right font-mono text-[10px] text-slate-500 md:block">Demo pins are illustrative. Imported India records use approximate state-capital map anchors; reported cities are shown in details.</p>
 
       {(projects.loading || stats.loading) && <div className="absolute inset-0 z-10 grid place-items-center"><Spinner label="Loading the index…" /></div>}
       {(projects.error || stats.error) && <div className="absolute top-20 left-4 z-20 max-w-md"><ErrorBox message={(projects.error || stats.error)!} retry={() => { projects.reload(); stats.reload(); }} /></div>}
@@ -76,14 +82,14 @@ export function Dashboard() {
         {sel && picked && site && <>
           <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
             <div><span className="chip !border-rose-400/40 !text-rose-300">{sel[0].isDemo ? 'Demo event' : 'Event'}</span>
-              <h2 className="mt-2 text-lg leading-snug">{picked}</h2><p className="font-mono text-xs text-mist">{site.city} ({site.lat.toFixed(2)}, {site.lon.toFixed(2)})</p></div>
+              <h2 className="mt-2 text-lg leading-snug">{selectedEvent}</h2><p className="font-mono text-xs text-mist">{site.city}{site.state ? ' · ' + site.state : ''} ({site.lat.toFixed(2)}, {site.lon.toFixed(2)})</p></div>
             <button className="btn btn-ghost !px-2.5 !py-1.5" onClick={() => setPicked(null)} aria-label="Close details">Close</button>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
             <div className="rounded-lg bg-ink p-3"><p className="text-[10px] text-mist uppercase">Years</p><p className="mt-0.5 font-semibold text-white">{[...new Set(sel.map((p) => p.year))].sort().join(', ')}</p></div>
             <div className="rounded-lg bg-ink p-3"><p className="text-[10px] text-mist uppercase">Indexed projects</p><p className="mt-0.5 font-semibold text-emerald-400">{sel.length}</p></div>
           </div>
-          {sel[0].isDemo && <p className="mt-3 text-xs text-mist">This event and its location are fictional demo data.</p>}
+          {sel[0].isDemo ? <p className="mt-3 text-xs text-mist">This event and its location are fictional demo data.</p> : <p className="mt-3 text-xs text-mist">Map marker is an approximate state-capital anchor. City and college are retained per project where reported.</p>}
           <h3 className="eyebrow mt-5 mb-2 !text-mist">Projects at this event</h3>
           <ul className="space-y-2">{sel.map((p) => (
             <li key={p.id}><Link to={`/app/archive/${p.slug}`} className="block rounded-lg border border-line bg-ink p-3 hover:border-sky-400/50">
@@ -100,8 +106,8 @@ export function Dashboard() {
 /** Matched-only globe for the originality report. */
 export function MatchGlobe({ matches, picked, onPick }: { matches: Match[]; picked: number; onPick(i: number): void }) {
   const pins = useMemo<GlobePin[]>(() => matches.flatMap((m, i) => {
-    const s = EVENT_SITES[m.project.event];
-    return s ? [{ id: m.project.id, lat: s.lat, lon: s.lon, color: COLORS[m.category.split(' ')[0] as 'Close'], title: `${i + 1}. ${m.project.title}`, sub: `${s.city} · similarity ${m.overall}`, badge: m.category }] : [];
+    const s = siteForProject(m.project);
+    return s ? [{ id: m.project.id, lat: s.lat, lon: s.lon, color: COLORS[m.category.split(' ')[0] as 'Close'], title: `${i + 1}. ${m.project.title}`, sub: `${s.city}${s.state ? ' · ' + s.state : ''} · similarity ${m.overall}`, badge: m.category }] : [];
   }), [matches]);
   const focus = pins.find((p) => p.id === matches[picked]?.project.id) ?? null;
   return (
@@ -109,7 +115,7 @@ export function MatchGlobe({ matches, picked, onPick }: { matches: Match[]; pick
       <div className="space-y-3 lg:col-span-5">
         <p className="eyebrow">Where similar projects were built</p>
         <h2 className="text-lg">Locations of the matched projects</h2>
-        <p className="text-xs leading-relaxed text-mist">The globe maps only the {matches.length} projects matched to your idea. Select a match to turn the globe to its event. Drag to rotate.</p>
+        <p className="text-xs leading-relaxed text-mist">The globe maps only the {matches.length} projects matched to your idea. Imported Indian records use approximate state-capital anchors; select a match to inspect its reported city. Drag to rotate.</p>
         {matches.some((m) => m.project.isDemo) && <p className="rounded-lg border border-line bg-ink p-3 text-[11px] text-mist">Matched records are fictional demo projects, so the cities are placeholders.</p>}
         {pins.length < matches.length && <p className="text-[11px] text-mist">{matches.length - pins.length} match{matches.length - pins.length === 1 ? ' has' : 'es have'} no map location.</p>}
       </div>
