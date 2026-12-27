@@ -9,7 +9,7 @@ Requires Node.js 22 or newer.
     npm start          # http://localhost:8080
 
 Demo mode uses an embedded PostgreSQL + pgvector (PGlite, stored in `./data`), local email/password accounts,
-vocabulary-based matching and a rule-based Gap Coach. The UI labels each fallback.
+vocabulary-based matching and a rule-based Gap Coach. Bixu has a deterministic fallback when Gemini is not configured. The UI labels each fallback.
 
 Development: `npm run dev:api` in one terminal, `npm run dev:web` in another. Tests: `npm test`.
 
@@ -32,6 +32,17 @@ Idea text and retrieved project text are sent to Google; tell your users, and ch
 3. Authentication → Settings → Authorized domains: add your deployed domain.
 4. Set `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_APP_ID`.
 Demo accounts and their data do not carry over to Firebase accounts.
+
+## Bixu and community features
+
+- Bixu AI Idea Lab supports text chat, browser speech input/output, PPT and pitch coaching, judge preparation, and idea/MVP guidance.
+- ZIP, TXT and Markdown project inspection is available when Gemini is configured. ZIP extraction is bounded, skips dependency/build folders, never executes files, and validates extracted fields against verbatim evidence snippets.
+- Raw Bixu uploads are processed in memory and are not persisted. Bixu chat messages are purged after 24 hours. A short idea summary is retained only after explicit user consent and can be deleted from Learning Memory.
+- Saved summaries are retrieved as private context; this is not model fine-tuning or training of foundation-model weights.
+- Team Finder is opt-in. Public profile fields exclude email. Direct messages are available after a team request is accepted.
+- Winner Arena uses searchable project cards. Bundled records remain fictional demo examples.
+
+When Gemini is enabled, Bixu prompts, saved summaries and extracted upload text are sent to Google for processing. See the in-app Privacy page before enabling Gemini for real users.
 
 ## Deploy (Cloud Run example)
     gcloud run deploy hackvault --source . --allow-unauthenticated
