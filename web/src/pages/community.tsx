@@ -42,7 +42,7 @@ export function TeamFinder() {
   };
   const send = async (id:string) => {
     setBusy(id);setError('');
-    try { await request('POST','/community/requests',{toUserId:id,message:intro,eventName});setSent((s)=>({...s,[id]:'Request sent'})); }
+    try { await request('POST','/community/requests',{toUserId:id,message:intro,eventName});setSent((s)=>({...s,[id]:'Request sent'}));await reqReload(); }
     catch(e:any){setError(e.message);} finally{setBusy('');}
   };
   return (
