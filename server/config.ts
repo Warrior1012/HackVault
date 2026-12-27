@@ -12,7 +12,7 @@ export const config = {
   geminiKey: env.GEMINI_API_KEY || '',
   geminiBaseUrl: env.GEMINI_BASE_URL || undefined, // only for tests or a proxy
   embedModel: env.GEMINI_EMBED_MODEL || 'gemini-embedding-2',
-  textModel: env.GEMINI_TEXT_MODEL || 'gemini-3.6-flash',
+  textModel: env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash',
   firebase: env.FIREBASE_PROJECT_ID && env.FIREBASE_API_KEY
     ? { projectId: env.FIREBASE_PROJECT_ID, apiKey: env.FIREBASE_API_KEY,
         authDomain: env.FIREBASE_AUTH_DOMAIN || `${env.FIREBASE_PROJECT_ID}.firebaseapp.com`, appId: env.FIREBASE_APP_ID }
