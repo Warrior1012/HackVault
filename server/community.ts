@@ -3,6 +3,7 @@ import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { Db } from './db';
 import { HttpError } from './errors';
+import { rateLimit } from './rate-limit';
 
 const profileSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -19,12 +20,6 @@ const messageSchema = z.object({ body: z.string().trim().min(1).max(3000) });
 
 export function communityRouter(db: Db, auth: RequestHandler) {
   const r = Router();
-  const recent = new Map<string, number[]>();
-  const allow = (uid: string, max: number) => {
-    const now = Date.now(), hits = (recent.get(uid) ?? []).filter((t) => now - t < 60_000);
-    if (hits.length >= max) throw new HttpError(429, 'You are sending requests too quickly. Please wait a minute.');
-    recent.set(uid, [...hits, now]);
-  };
   r.use(auth);
 
   r.get('/profile', async (req, res) => {
@@ -58,9 +53,8 @@ export function communityRouter(db: Db, auth: RequestHandler) {
     res.json(rows);
   });
 
-  r.post('/requests', async (req, res) => {
+  r.post('/requests', rateLimit(db, 10, 60_000, 'community-requests', 'You are sending requests too quickly. Please wait a minute.'), async (req, res) => {
     const uid = req.user!.id, input = requestSchema.parse(req.body);
-    allow(uid, 10);
     if (uid === input.toUserId) throw new HttpError(400, 'You cannot send a request to yourself');
     const [target] = await db.q('SELECT id FROM users WHERE id=$1 AND discoverable=true AND looking_for_team=true', [input.toUserId]);
     if (!target) throw new HttpError(404, 'This builder is not currently discoverable');
@@ -124,9 +118,8 @@ export function communityRouter(db: Db, auth: RequestHandler) {
     res.json(rows);
   });
 
-  r.post('/chats/:id/messages', async (req, res) => {
+  r.post('/chats/:id/messages', rateLimit(db, 40, 60_000, 'community-messages', 'You are sending messages too quickly. Please wait a minute.'), async (req, res) => {
     const uid = req.user!.id, input = messageSchema.parse(req.body);
-    allow(uid, 40);
     const c = await ownConversation(req.params.id,uid);
     const [thread] = await db.q('SELECT user_a,user_b FROM community_conversations WHERE id=$1',[c.id]);
     const recipient = thread.user_a === uid ? thread.user_b : thread.user_a;

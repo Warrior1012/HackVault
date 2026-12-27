@@ -12,6 +12,10 @@ const purgeBixu = async () => {
 await purgeBixu();
 const bixuTtl = setInterval(() => { void purgeBixu().catch((e) => console.error('Bixu retention cleanup failed:', e)); }, 60 * 60 * 1000);
 bixuTtl.unref();
+const purgeRateLimits = async () => { await db.q("DELETE FROM api_rate_limits WHERE reset_at < now() - interval '1 day'"); };
+await purgeRateLimits();
+const rateLimitTtl = setInterval(() => { void purgeRateLimits().catch((e) => console.error('Rate-limit cleanup failed:', e)); }, 60 * 60 * 1000);
+rateLimitTtl.unref();
 
 createApp(db).listen(config.port, () => {
   console.log(`HackVault on http://localhost:${config.port}`);

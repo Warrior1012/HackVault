@@ -35,9 +35,11 @@ Demo accounts and their data do not carry over to Firebase accounts.
 
 ## Bixu and community features
 
-- Bixu AI Idea Lab supports text chat, browser speech input/output, PPT and pitch coaching, judge preparation, and idea/MVP guidance.
+- Bixu AI Idea Lab supports text chat, browser speech input/output, PPT and pitch coaching, judge preparation, and idea/MVP guidance. Voice supports English (India) and Hindi (India), optional automatic spoken replies, and a manual stop control. Speech support depends on the browser and installed system voices.
 - ZIP, TXT and Markdown project inspection is available when Gemini is configured. ZIP extraction is bounded, skips dependency/build folders, never executes files, and validates extracted fields against verbatim evidence snippets.
 - Raw Bixu uploads are processed in memory and are not persisted. Bixu chat messages are purged after 24 hours. A short idea summary is retained only after explicit user consent and can be deleted from Learning Memory.
+- Browser voice input is provided by the browser's speech-recognition service and may be processed by that provider; users should not dictate passwords or sensitive information. Speech playback uses browser/device speech voices and does not require a paid speech API key.
+- API rate limits are stored in PostgreSQL and shared across service instances. Each account can store up to 20 project files and 25 MiB total; each individual upload is limited to 5 MiB.
 - Saved summaries are retrieved as private context; this is not model fine-tuning or training of foundation-model weights.
 - Team Finder is opt-in. Public profile fields exclude email. Direct messages are available after a team request is accepted.
 - Winner Arena uses searchable project cards. Bundled records remain fictional demo examples.
@@ -82,9 +84,10 @@ features 15%, audience 5%, technology 5%. Close ≥ 55, Partial ≥ 30. Weights 
 - File hashes show a file is unchanged since upload. They are not proof of authorship or an independent timestamp.
 - Uploaded files are not virus-scanned. Judge View is open to every signed-in user and shows only public projects.
 
-## Before real users
-Add email verification and password reset (Firebase provides both), per-user storage quotas, moderation for
-published ideas, a shared rate limiter if you run more than one instance, and database backups.
+## Production launch blockers
+The code now includes shared PostgreSQL-backed API rate limits and account-level project-file quotas. The deployed Render services are currently on Free plans, which are prototype/demo infrastructure rather than production infrastructure: free web services spin down after 15 minutes idle, and Free Postgres expires 30 days after creation and has no managed backups. Upgrade the database before its expiry, export and restore-test backups, and use a non-Free backend service before inviting real users.
+
+Before real-user launch, also configure verified email/password authentication and password reset (Firebase supports these flows), add a moderation/review workflow for public submissions, define abuse reporting and account deletion policies, and run a security/privacy review. Do not treat the demo sign-in mode as verified production identity.
 
 ## Layout
 `shared/` matching, coach, demo data · `server/` API, auth, database · `web/` React app · `tests/`

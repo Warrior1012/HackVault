@@ -78,6 +78,8 @@ test('vault: versions, team, file hashes', async () => {
   assert.equal((await t.call('POST', `/documents/${docId}/verify`, a, file)).body.match, true);
   assert.equal((await t.call('POST', `/documents/${docId}/verify`, a, Buffer.from('changed'))).body.match, false);
   assert.deepEqual((await t.call('GET', `/documents/${docId}/download`, a)).body, { plan: 'secret' });
+  for (let i = 1; i < 20; i++) assert.equal((await t.call('POST', `/ideas/${ideaId}/documents?filename=extra-${i}.txt`, a, Buffer.from('x'))).status, 201);
+  assert.equal((await t.call('POST', `/ideas/${ideaId}/documents?filename=over-quota.txt`, a, Buffer.from('x'))).status, 413);
   assert.equal((await t.call('POST', `/ideas/${ideaId}/documents?filename=big.bin`, a, Buffer.alloc(6 * 1024 * 1024))).status, 413);
 });
 test('another user cannot read or change anything private', async () => {

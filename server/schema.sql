@@ -1,5 +1,11 @@
 CREATE EXTENSION IF NOT EXISTS vector;
 
+CREATE TABLE IF NOT EXISTS api_rate_limits (
+  bucket text NOT NULL, subject_hash text NOT NULL, hits int NOT NULL DEFAULT 0 CHECK (hits >= 0),
+  reset_at timestamptz NOT NULL, PRIMARY KEY (bucket, subject_hash)
+);
+CREATE INDEX IF NOT EXISTS api_rate_limits_reset ON api_rate_limits (reset_at);
+
 CREATE TABLE IF NOT EXISTS users (
   id text PRIMARY KEY, email text, name text NOT NULL, password_hash text,
   provider text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());

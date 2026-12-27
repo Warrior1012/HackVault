@@ -10,6 +10,7 @@ import { geminiCoach } from './ai';
 import { bixuRouter } from './bixu';
 import { communityRouter } from './community';
 import { HttpError } from './errors';
+import { rateLimit } from './rate-limit';
 import { ideaSchema, memberSchema } from '../shared/schemas';
 import { ruleCoach } from '../shared/coach';
 import { asIdea } from '../shared/match';
@@ -21,22 +22,11 @@ const MAX_FILE = 5 * 1024 * 1024;
 const rawFile = express.raw({ type: () => true, limit: MAX_FILE });
 const iso = (d: unknown) => new Date(d as string).toISOString();
 
-function limiter(max: number, windowMs: number): express.RequestHandler {
-  const hits = new Map<string, number[]>();
-  return (req, _res, next) => {
-    const key = req.user?.id ?? req.ip ?? '?', now = Date.now();
-    const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-    if (recent.length >= max) throw new HttpError(429, 'Too many requests. Wait a minute and try again.');
-    hits.set(key, [...recent, now]);
-    next();
-  };
-}
-
 export function apiRouter(db: Db) {
   const r = Router();
   const { router: authRouter, requireUser: auth } = authModule(db);
   r.use(express.json({ limit: '200kb', type: 'application/json' }) as express.RequestHandler);
-  r.use('/auth', limiter(30, 60_000), authRouter);
+  r.use('/auth', rateLimit(db, 30, 60_000, 'auth', 'Too many sign-in attempts. Wait a minute and try again.'), authRouter);
 
   r.get('/config', (_req, res) => {
     res.json({ auth: config.firebase ? 'firebase' : 'demo', ai: config.geminiKey ? 'gemini' : 'local',
@@ -47,7 +37,7 @@ export function apiRouter(db: Db) {
   r.use('/community', communityRouter(db, auth));
 
   // ---------- public archive ----------
-  r.get('/facets', async (_req, res) => {
+  r.get('/facets', rateLimit(db, 120, 60_000, 'public-facets'), async (_req, res) => {
     const col = async (sql: string) => (await db.q(sql)).map((x) => x.v);
     res.json({
       domains: await col('SELECT DISTINCT domain v FROM projects ORDER BY 1'),
@@ -57,7 +47,7 @@ export function apiRouter(db: Db) {
       states: await col("SELECT DISTINCT state v FROM projects WHERE state IS NOT NULL AND state <> '' ORDER BY 1"),
     });
   });
-  r.get('/projects', async (req, res) => {
+  r.get('/projects', rateLimit(db, 120, 60_000, 'public-projects'), async (req, res) => {
     const f = z.object({ q: z.string().max(200).default(''), domain: z.string().default(''), event: z.string().default(''),
       year: z.string().regex(/^\d{0,4}$/).default(''), achievement: z.string().default(''), state: z.string().max(100).default('') }).parse(req.query);
     const where: string[] = [], params: unknown[] = [];
@@ -75,8 +65,8 @@ export function apiRouter(db: Db) {
     if (!p) throw new HttpError(404, 'Project not found');
     return p;
   };
-  r.get('/projects/:slug', async (req, res) => { res.json(await project(req.params.slug)); });
-  r.get('/projects/:slug/related', auth, limiter(30, 60_000), async (req, res) => {
+  r.get('/projects/:slug', rateLimit(db, 120, 60_000, 'public-project-detail'), async (req, res) => { res.json(await project(req.params.slug)); });
+  r.get('/projects/:slug/related', auth, rateLimit(db, 30, 60_000, 'related-projects'), async (req, res) => {
     const p = await project(req.params.slug);
     res.json(await findMatches(db, asIdea(p), p.id));
   });
@@ -89,7 +79,7 @@ export function apiRouter(db: Db) {
     return { id: c.id, idea: c.idea as Idea, mode: c.mode, model: c.model, notice: c.notice ?? undefined, coach: c.coach,
       createdAt: iso(c.created_at), matches: rows.map((x) => x.detail) };
   };
-  r.post('/checks', auth, limiter(12, 60_000), async (req, res) => {
+  r.post('/checks', auth, rateLimit(db, 12, 60_000, 'idea-checks', 'Too many idea checks. Wait a minute and try again.'), async (req, res) => {
     const idea = ideaSchema.parse(req.body);
     const { matches, mode, model, notice } = await findMatches(db, idea);
     const id = randomUUID(), uid = req.user!.id;
@@ -103,7 +93,7 @@ export function apiRouter(db: Db) {
     }));
   });
   r.get('/checks/:id', auth, async (req, res) => { res.json(await db.asUser(req.user!.id, (q) => loadCheck(q, req.params.id))); });
-  r.post('/checks/:id/coach', auth, limiter(8, 60_000), async (req, res) => {
+  r.post('/checks/:id/coach', auth, rateLimit(db, 8, 60_000, 'idea-coach', 'Too many coach requests. Wait a minute and try again.'), async (req, res) => {
     const uid = req.user!.id;
     const report = await db.asUser(uid, (q) => loadCheck(q, req.params.id));
     let coach;
@@ -210,6 +200,10 @@ export function apiRouter(db: Db) {
     if (!Buffer.isBuffer(bytes) || !bytes.length) throw new HttpError(400, 'The file is empty');
     res.status(201).json(await vault(req, async (q, uid) => {
       const i = await ownIdea(q, req.params.id);
+      const [usage] = await q<{ fileCount: number; totalBytes: number }>(
+        'SELECT count(*)::int AS "fileCount", coalesce(sum(size),0)::bigint AS "totalBytes" FROM uploaded_documents WHERE user_id=$1', [uid]);
+      if (Number(usage.fileCount) >= 20) throw new HttpError(413, 'Your account can store up to 20 project files. Delete a file before uploading another.');
+      if (Number(usage.totalBytes) + bytes.length > 25 * 1024 * 1024) throw new HttpError(413, 'Your account has reached its 25 MB project-file storage limit. Delete files before uploading more.');
       await q('INSERT INTO uploaded_documents (id, idea_id, user_id, filename, mime, size, sha256, bytes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
         [randomUUID(), i.id, uid, filename, 'application/octet-stream', bytes.length, sha256(bytes), bytes]);
       return detail(q, i.id);

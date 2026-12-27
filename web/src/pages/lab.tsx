@@ -13,6 +13,12 @@ type Extracted = {
   title: string; problem: string; audience: string; solution: string; features: string[]; tech: string[]; domain: string;
   verifiedFields: string[]; missingFields: string[]; mode: string; notice: string;
 };
+type SpeechRecognitionApi = {
+  lang: string; interimResults: boolean; maxAlternatives: number; continuous: boolean;
+  onstart: (() => void) | null; onresult: ((event: any) => void) | null;
+  onerror: ((event: any) => void) | null; onend: (() => void) | null;
+  start(): void; stop(): void; abort(): void;
+};
 
 const START: ChatMessage = {
   role: 'assistant',
@@ -30,6 +36,11 @@ export function IdeaLab() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [voiceLanguage, setVoiceLanguage] = useState<'en-IN' | 'hi-IN'>('en-IN');
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const recognitionRef = useRef<SpeechRecognitionApi | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const restoreExistingThread = useRef(!!threadId);
   const navigate = useNavigate();
@@ -43,6 +54,12 @@ export function IdeaLab() {
   const [memorySaved, setMemorySaved] = useState('');
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, busy]);
+  useEffect(() => () => {
+    const recognition = recognitionRef.current;
+    recognitionRef.current = null;
+    try { recognition?.abort(); } catch { /* browser may already have stopped */ }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }, []);
   useEffect(() => { if (threadId) { try { localStorage.setItem('hv-bixu-thread', threadId); } catch { /* storage blocked */ } } }, [threadId]);
   useEffect(() => { if (restoreExistingThread.current && history.data?.length) { setMessages([START, ...history.data.map((m) => ({ role: m.role, content: m.content, sources: m.sources }))]); restoreExistingThread.current = false; } }, [history.data]);
   useEffect(() => { if (restoreExistingThread.current && history.error) { restoreExistingThread.current = false; setThreadId(undefined); try { localStorage.removeItem('hv-bixu-thread'); } catch { /* storage blocked */ } } }, [history.error]);
@@ -58,6 +75,7 @@ export function IdeaLab() {
         'POST', '/bixu/chat', { threadId, message });
       setThreadId(reply.threadId);
       setMessages((old) => [...old, { role: 'assistant', content: reply.answer, takeaways: reply.takeaways, sources: reply.sources, followUps: reply.followUps, mode: reply.mode, notice: reply.notice }]);
+      if (autoSpeak) speak([reply.answer, ...(reply.takeaways ?? [])].join('. '));
     } catch (e: any) {
       setError(e.message);
       setMessages((old) => [...old, { role: 'assistant', content: 'I could not complete that reply. Your message was not used to update any model weights. Please retry.' }]);
@@ -69,25 +87,82 @@ export function IdeaLab() {
     setThreadId(undefined); try { localStorage.removeItem('hv-bixu-thread'); } catch { /* storage blocked */ } setMessages([START]); setError('');
   };
 
-  const listen = () => {
-    const w = window as any;
+  function listen() {
+    if (recognitionRef.current) {
+      try { recognitionRef.current.stop(); } catch { /* already stopped */ }
+      return;
+    }
+    const w = window as unknown as { SpeechRecognition?: new () => SpeechRecognitionApi; webkitSpeechRecognition?: new () => SpeechRecognitionApi };
     const Recognition = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!Recognition) { setError('Voice input is not supported in this browser. Use Chrome or type your message.'); return; }
+    if (!Recognition) {
+      setError('Voice input is unavailable in this browser. Try a current Chrome or Edge browser, or type your message.');
+      return;
+    }
     const recognition = new Recognition();
-    recognition.lang = 'en-IN'; recognition.interimResults = false; recognition.maxAlternatives = 1;
-    recognition.onresult = (event: any) => setText((old) => `${old} ${event.results?.[0]?.[0]?.transcript ?? ''}`.trim());
-    recognition.onerror = () => setError('Voice input failed. You can type instead.');
-    recognition.onend = () => setListening(false);
-    recognition.start(); setListening(true);
-  };
+    recognitionRef.current = recognition;
+    recognition.lang = voiceLanguage;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.continuous = false;
+    recognition.onstart = () => { setError(''); setListening(true); };
+    recognition.onresult = (event: any) => {
+      const finalParts: string[] = [];
+      let interim = '';
+      for (let i = event.resultIndex ?? 0; i < (event.results?.length ?? 0); i++) {
+        const result = event.results[i];
+        const transcript = result?.[0]?.transcript?.trim();
+        if (!transcript) continue;
+        if (result.isFinal) finalParts.push(transcript);
+        else interim += transcript + ' ';
+      }
+      if (finalParts.length) setText((old) => [old, finalParts.join(' ')].filter(Boolean).join(' ').trim());
+      setInterimTranscript(interim.trim());
+    };
+    recognition.onerror = (event: any) => {
+      const code = String(event?.error ?? 'unknown');
+      const message = code === 'not-allowed' || code === 'service-not-allowed'
+        ? 'Microphone permission was blocked. Allow microphone access for this site and try again.'
+        : code === 'no-speech' ? 'No speech was detected. Try speaking a little closer to the microphone.'
+        : code === 'audio-capture' ? 'No microphone was found. Check your input device or type instead.'
+        : 'Voice input stopped unexpectedly. You can retry or type your message.';
+      setError(message);
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      setListening(false);
+      setInterimTranscript('');
+    };
+    try { recognition.start(); setListening(true); }
+    catch {
+      recognitionRef.current = null;
+      setListening(false);
+      setError('The microphone could not start. Check browser permission and try again.');
+    }
+  }
 
-  const speak = (value: string) => {
+  function stopSpeaking() {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }
+
+  function speak(value: string) {
     if (!('speechSynthesis' in window)) { setError('Speech playback is not supported in this browser.'); return; }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(value);
-    utterance.lang = 'en-IN'; utterance.rate = 1;
+    utterance.lang = voiceLanguage;
+    utterance.rate = 0.98;
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = voices.find((voice) => voice.lang.toLowerCase() === voiceLanguage.toLowerCase())
+      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith(voiceLanguage.slice(0, 2)));
+    if (preferred) utterance.voice = preferred;
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = (event) => {
+      setSpeaking(false);
+      if (event.error !== 'canceled' && event.error !== 'interrupted') setError('Voice playback failed. Check your system speech settings.');
+    };
     window.speechSynthesis.speak(utterance);
-  };
+  }
 
   const inspect = async (file?: File) => {
     if (!file) return;
@@ -155,12 +230,22 @@ export function IdeaLab() {
           </div>
           {error && <div className="px-4"><ErrorBox message={error}/></div>}
           <form className="border-t border-line p-3 sm:p-4" onSubmit={(e)=>{e.preventDefault();void send();}}>
+            <div className="mb-3 flex flex-wrap items-center gap-3 text-xs">
+              <label className="flex items-center gap-2 text-mist">Voice language
+                <select className="field !w-auto !py-2" value={voiceLanguage} onChange={(e)=>setVoiceLanguage(e.target.value as 'en-IN' | 'hi-IN')} aria-label="Voice language">
+                  <option value="en-IN">English (India) / Hinglish</option><option value="hi-IN">Hindi (India)</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-mist"><input type="checkbox" checked={autoSpeak} onChange={(e)=>setAutoSpeak(e.target.checked)}/> Auto-read Bixu replies</label>
+              <button type="button" className="text-sky-300 hover:underline disabled:opacity-40" onClick={stopSpeaking} disabled={!speaking}>Stop voice</button>
+            </div>
             <div className="flex items-end gap-2">
               <textarea className="field max-h-36 min-h-12 resize-y" rows={2} placeholder="Ask Bixu about ideas, PPTs, pitches, tech or judging…" value={text} onChange={(e)=>setText(e.target.value)} />
-              <button type="button" className={`btn btn-ghost !px-3 ${listening?'!border-rose-400 !text-rose-300':''}`} onClick={listen} aria-label="Speak to Bixu">{listening?'Listening…':'Mic'}</button>
+              <button type="button" className={`btn btn-ghost !px-3 ${listening?'!border-rose-400 !text-rose-300':''}`} onClick={listen} aria-label={listening ? 'Stop voice input' : 'Speak to Bixu'} aria-pressed={listening}>{listening?'Stop mic':'Mic'}</button>
               <button className="btn btn-primary" disabled={busy||!text.trim()}>Send</button>
             </div>
-            <p className="mt-2 text-[10px] text-mist">Voice transcription is handled by your browser. Chat messages expire after 24 hours. Bixu does not train model weights on your chat.</p>
+            {interimTranscript && <p className="mt-2 text-xs text-sky-300" role="status">Listening: {interimTranscript}</p>}
+            <p className="mt-2 text-[10px] text-mist">Voice input and playback use your browser and device speech services. Speech recognition may be processed by your browser provider; avoid dictating passwords or sensitive information. Chat messages expire after 24 hours.</p>
           </form>
         </div>
         <aside className="space-y-3">

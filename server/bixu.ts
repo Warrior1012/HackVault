@@ -6,6 +6,7 @@ import { config } from './config';
 import { geminiBixu, geminiExtractIdea, type BixuReply } from './ai';
 import { extractProjectText } from './project-inspector';
 import { HttpError } from './errors';
+import { rateLimit } from './rate-limit';
 
 const MAX_UPLOAD = 5 * 1024 * 1024;
 const messageSchema = z.object({
@@ -94,12 +95,6 @@ function ruleReply(message: string, projects: ProjectContext[]): BixuReply {
 export function bixuRouter(db: Db, auth: RequestHandler) {
   const r = Router();
   const upload = express.raw({ type: () => true, limit: MAX_UPLOAD });
-  const throttle = new Map<string, number[]>();
-  const allow = (uid: string) => {
-    const now = Date.now(), recent = (throttle.get(uid) ?? []).filter((t) => now - t < 60_000);
-    if (recent.length >= 12) throw new HttpError(429, 'Bixu is busy. Please wait a minute.');
-    throttle.set(uid, [...recent, now]);
-  };
   const cleanExpired = async (uid: string) => db.asUser(uid, async (q) => {
     await q("DELETE FROM bixu_threads WHERE user_id=$1 AND updated_at < now() - interval '24 hours'", [uid]);
     await q("DELETE FROM bixu_messages WHERE user_id=$1 AND created_at < now() - interval '24 hours'", [uid]);
@@ -121,9 +116,8 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
     res.json({ ok: true });
   });
 
-  r.post('/chat', async (req, res) => {
+  r.post('/chat', rateLimit(db, 12, 60_000, 'bixu-chat', 'Bixu is busy. Please wait a minute.'), async (req, res) => {
     const uid = req.user!.id;
-    allow(uid);
     await cleanExpired(uid);
     const input = messageSchema.parse(req.body);
     const threadId = input.threadId ?? randomUUID();
@@ -192,7 +186,7 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
     res.json({ ok: true });
   });
 
-  r.post('/inspect', upload, async (req, res) => {
+  r.post('/inspect', rateLimit(db, 6, 60_000, 'bixu-inspect', 'Too many project inspections. Wait a minute and try again.'), upload, async (req, res) => {
     if (!config.geminiKey) throw new HttpError(503, 'Automatic project extraction needs GEMINI_API_KEY. Bixu chat still works in rules mode.');
     const filename = z.string().trim().min(1).max(200).parse(req.query.filename);
     const bytes = req.body as Buffer;
