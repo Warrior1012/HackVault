@@ -8,6 +8,7 @@ import type { Idea, Report } from '../../../shared/types';
 type Source = { title: string; reason: string };
 type ChatMessage = { role: 'user' | 'assistant'; content: string; takeaways?: string[]; sources?: Source[]; followUps?: string[]; mode?: string };
 type ThreadMessage = { id: string; role: 'user' | 'assistant'; content: string; sources: Source[]; createdAt: string };
+type Memory = { id: string; title: string; summary: string; createdAt: string };
 type Extracted = {
   title: string; problem: string; audience: string; solution: string; features: string[]; tech: string[]; domain: string;
   verifiedFields: string[]; missingFields: string[]; mode: string; notice: string;
@@ -39,7 +40,9 @@ const START: ChatMessage = {
 export function IdeaLab() {
   const [tab, setTab] = useState<'chat' | 'intake' | 'memory'>('chat');
   const [messages, setMessages] = useState<ChatMessage[]>([START]);
-  const [threadId, setThreadId] = useState<string | undefined>();
+  const [threadId, setThreadId] = useState<string | undefined>(() => { try { return localStorage.getItem('hv-bixu-thread') || undefined; } catch { return undefined; } });
+  const history = useLoad<ThreadMessage[]>(threadId ? `/bixu/threads/${threadId}/messages` : null);
+  const { data: memories, error: memoryError, reload: reloadMemories } = useLoad<Memory[]>('/bixu/memory');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -56,6 +59,8 @@ export function IdeaLab() {
   const [memorySaved, setMemorySaved] = useState('');
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, busy]);
+  useEffect(() => { if (threadId) { try { localStorage.setItem('hv-bixu-thread', threadId); } catch { /* storage blocked */ } } }, [threadId]);
+  useEffect(() => { if (history.data?.length) setMessages([START, ...history.data.map((m) => ({ role: m.role, content: m.content, sources: m.sources }))]); }, [history.data]);
 
   const send = async (value = text) => {
     const message = value.trim();
@@ -76,7 +81,7 @@ export function IdeaLab() {
 
   const newChat = async () => {
     if (threadId) await request('DELETE', `/bixu/threads/${threadId}`).catch(() => undefined);
-    setThreadId(undefined); setMessages([START]); setError('');
+    setThreadId(undefined); try { localStorage.removeItem('hv-bixu-thread'); } catch { /* storage blocked */ } setMessages([START]); setError('');
   };
 
   const listen = () => {
@@ -125,6 +130,7 @@ export function IdeaLab() {
     e.preventDefault(); setMemorySaved('');
     try {
       await request('POST', '/bixu/memory', { consent: true, title: memoryTitle, summary: memorySummary });
+      await reloadMemories();
       setMemorySaved('Saved. Bixu can retrieve this short summary in future chats. This does not train or fine-tune a model.');
     } catch (e: any) { setMemorySaved(e.message); }
   };
@@ -200,7 +206,10 @@ export function IdeaLab() {
           <button className="btn btn-primary" disabled={memorySummary.trim().length<20}>I consent: save this summary</button>
           {memorySaved && <p role="status" className="text-xs text-mist">{memorySaved}</p>}
         </form>
-        <aside className="panel p-5"><h3 className="font-semibold">What is retained?</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-xs leading-5 text-mist"><li>Raw ZIP/TXT uploads are parsed in memory and never stored.</li><li>Chat messages are automatically deleted after 24 hours.</li><li>Only the summary you explicitly save is retained until you delete it.</li><li>This summary is retrieved as context; it does not fine-tune model weights.</li></ul><p className="mt-3 text-xs text-mist">Memory deletion controls will be available in a later settings pass.</p></aside>
+        <aside className="panel p-5"><h3 className="font-semibold">What is retained?</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-xs leading-5 text-mist"><li>Raw ZIP/TXT uploads are parsed in memory and never stored.</li><li>Chat messages are automatically deleted after 24 hours.</li><li>Only summaries you explicitly save are retained until you delete them.</li><li>Saved summaries are retrieval context, not model fine-tuning.</li></ul>
+          <h3 className="mt-5 border-t border-line pt-4 font-semibold">Saved private memories</h3>
+          {memoryError ? <p className="mt-2 text-xs text-close">{memoryError}</p> : !memories?.length ? <p className="mt-2 text-xs text-mist">No summaries saved yet.</p> : <ul className="mt-2 space-y-3">{memories.map(m=><li key={m.id} className="rounded-lg border border-line p-3"><div className="flex items-start justify-between gap-2"><b className="text-sm">{m.title}</b><button className="text-xs text-close underline" onClick={async()=>{await request('DELETE',`/bixu/memory/${m.id}`);await reloadMemories();}}>Delete</button></div><p className="mt-1 line-clamp-4 whitespace-pre-wrap text-xs text-mist">{m.summary}</p></li>)}</ul>}
+        </aside>
       </section>}
     </>
   );
