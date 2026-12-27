@@ -70,7 +70,7 @@ export function communityRouter(db: Db, auth: RequestHandler) {
   r.get('/requests', async (req, res) => {
     const uid = req.user!.id;
     const rows = await db.q(`SELECT r.id,r.from_user_id "fromUserId",r.to_user_id "toUserId",r.message,r.event_name "eventName",
-      r.status,r.created_at "createdAt",u.name "otherName",u.handle "otherHandle",u.avatar_key "otherAvatar"
+      r.status,CASE WHEN r.to_user_id=$1 THEN 'incoming' ELSE 'outgoing' END direction,r.created_at "createdAt",u.name "otherName",u.handle "otherHandle",u.avatar_key "otherAvatar"
       FROM team_requests r JOIN users u ON u.id=CASE WHEN r.from_user_id=$1 THEN r.to_user_id ELSE r.from_user_id END
       WHERE r.from_user_id=$1 OR r.to_user_id=$1 ORDER BY r.created_at DESC LIMIT 100`,[uid]);
     res.json(rows);
