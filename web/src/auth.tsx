@@ -46,8 +46,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })().catch((e) => setError(e.message));
     const out = () => { memoryToken = null; store.set(null); setUser(null); };
+    const profileUpdated = () => { void request<User>('GET', '/me').then(setUser).catch(() => undefined); };
     window.addEventListener('hv-signed-out', out);
-    return () => { window.removeEventListener('hv-signed-out', out); stop?.(); };
+    window.addEventListener('hv-profile-updated', profileUpdated);
+    return () => { window.removeEventListener('hv-signed-out', out); window.removeEventListener('hv-profile-updated', profileUpdated); stop?.(); };
   }, []);
 
   const accept = (s: { token: string; user: User }) => { memoryToken = s.token; store.set(s.token); setUser(s.user); };
