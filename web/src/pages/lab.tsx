@@ -48,6 +48,7 @@ export function IdeaLab() {
   const [error, setError] = useState('');
   const [listening, setListening] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
+  const restoreExistingThread = useRef(!!threadId);
   const navigate = useNavigate();
 
   const [fileBusy, setFileBusy] = useState(false);
@@ -60,7 +61,7 @@ export function IdeaLab() {
 
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, busy]);
   useEffect(() => { if (threadId) { try { localStorage.setItem('hv-bixu-thread', threadId); } catch { /* storage blocked */ } } }, [threadId]);
-  useEffect(() => { if (history.data?.length) setMessages([START, ...history.data.map((m) => ({ role: m.role, content: m.content, sources: m.sources }))]); }, [history.data]);
+  useEffect(() => { if (restoreExistingThread.current && history.data?.length) { setMessages([START, ...history.data.map((m) => ({ role: m.role, content: m.content, sources: m.sources }))]); restoreExistingThread.current = false; } }, [history.data]);
 
   const send = async (value = text) => {
     const message = value.trim();
