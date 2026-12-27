@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { request } from '../backend';
-import { ErrorBox, PageTitle, Spinner, useLoad } from '../ui';
+import { BixuAvatar, ErrorBox, PageTitle, Spinner, useLoad } from '../ui';
 import { emptyDraft, IdeaForm, type Draft } from './form';
 import type { Idea, Report } from '../../../shared/types';
 
@@ -13,23 +13,6 @@ type Extracted = {
   title: string; problem: string; audience: string; solution: string; features: string[]; tech: string[]; domain: string;
   verifiedFields: string[]; missingFields: string[]; mode: string; notice: string;
 };
-
-function BixuAvatar({ small = false }: { small?: boolean }) {
-  return (
-    <div className={`grid shrink-0 place-items-center rounded-2xl border border-sky-400/30 bg-gradient-to-br from-sky-400/20 to-indigo-500/10 ${small ? 'size-10' : 'size-20'}`} aria-label="Bixu assistant">
-      <svg viewBox="0 0 96 96" className={small ? 'size-8' : 'size-16'} role="img" aria-label="Bixu robot mascot">
-        <path d="M48 10v10" stroke="#7dd3fc" strokeWidth="4" strokeLinecap="round"/>
-        <circle cx="48" cy="8" r="5" fill="#38bdf8"/>
-        <rect x="16" y="22" width="64" height="54" rx="19" fill="#0b1b32" stroke="#38bdf8" strokeWidth="3"/>
-        <path d="M25 43c0-11 9-20 20-20h6c11 0 20 9 20 20v10H25z" fill="#142e4c"/>
-        <rect x="28" y="39" width="40" height="21" rx="10" fill="#07111f"/>
-        <circle cx="39" cy="49" r="4" fill="#7dd3fc"/><circle cx="57" cy="49" r="4" fill="#7dd3fc"/>
-        <path d="M40 65q8 6 16 0" fill="none" stroke="#7dd3fc" strokeWidth="3" strokeLinecap="round"/>
-        <path d="M16 43H9m78 0h-7M31 77v7m34-7v7" stroke="#38bdf8" strokeWidth="4" strokeLinecap="round"/>
-      </svg>
-    </div>
-  );
-}
 
 const START: ChatMessage = {
   role: 'assistant',
@@ -139,7 +122,8 @@ export function IdeaLab() {
 
   return (
     <>
-      <PageTitle title="AI Idea Lab" sub="Meet Bixu: your hackathon, ideation, pitch and product-building companion."
+      <PageTitle title="AI Idea Lab"
+        sub={<span className="inline-flex items-center gap-2"><BixuAvatar small />Meet Bixu: your hackathon, ideation, pitch and product-building companion.</span>}
         actions={<span className="chip !border-sky-400/40 !text-sky-300">BIXU · {busy ? 'WORKING' : 'READY'}</span>} />
       <div className="mb-5 flex flex-wrap gap-2 border-b border-line pb-3" role="tablist" aria-label="Bixu workspace">
         {([['chat','Bixu Chat'],['intake','Project Intake'],['memory','Learning Memory']] as const).map(([key,label]) =>

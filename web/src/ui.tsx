@@ -19,6 +19,21 @@ export function useLoad<T>(path: string | null) {
 export const Spinner = ({ label = 'Loading…' }: { label?: string }) => (
   <div role="status" className="flex items-center gap-3 py-8 text-mist"><span className="size-5 animate-spin rounded-full border-2 border-electric border-t-transparent" />{label}</div>
 );
+/** Shared Bixu brand mark, sourced from the user's Skyfall mascot image. */
+export const BixuAvatar = ({ small = false }: { small?: boolean }) => (
+  <div
+    className={`relative grid shrink-0 place-items-center overflow-hidden rounded-2xl border border-sky-300/40 bg-[#06111f] shadow-[0_0_22px_rgba(34,211,238,0.14)] ${small ? 'size-9' : 'size-20'}`}
+    aria-label="Bixu assistant"
+  >
+    <img
+      src="/bixu-mascot.png"
+      alt="Bixu, HackVault's robot assistant"
+      className="h-full w-full object-cover"
+      loading="lazy"
+      decoding="async"
+    />
+  </div>
+);
 export const ErrorBox = ({ message, retry }: { message: string; retry?: () => void }) => (
   <div role="alert" className="panel flex flex-wrap items-center justify-between gap-3 !border-close/50 p-4 text-sm text-close">
     <span>{message}</span>{retry && <button className="btn btn-ghost" onClick={retry}>Try again</button>}

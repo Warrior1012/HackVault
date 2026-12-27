@@ -2,6 +2,7 @@ import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, MemoryRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import './styles.css';
+import { BixuAvatar } from './ui';
 import { AuthProvider, useAuth } from './auth';
 import { isPreview } from './backend';
 import { Landing, SignIn, Logo, Terms, Privacy } from './pages/public';
@@ -35,7 +36,7 @@ function Shell() {
   const links = (labels: boolean) => NAV.map(([to, label, d, c]) => (
     <NavLink key={to} to={to} end={to === '/app'} onClick={() => setOpen(false)}
       className={({ isActive }) => `flex h-11 items-center gap-3.5 rounded-xl border px-2.5 text-xs font-semibold transition ${isActive ? 'border-sky-400/40 bg-sky-500/15 text-white' : 'border-transparent text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-      <span className={c}>{I(d)}</span><span className={labels ? 'nav-label' : ''}>{label}</span>
+      {to === '/app/lab' ? <BixuAvatar small /> : <span className={c}>{I(d)}</span>}<span className={labels ? 'nav-label' : ''}>{label}</span>
     </NavLink>
   ));
   return (

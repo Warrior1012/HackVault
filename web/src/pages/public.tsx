@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { isPreview } from '../backend';
-import { ErrorBox, Spectrum, Badge } from '../ui';
+import { BixuAvatar, ErrorBox, Spectrum, Badge } from '../ui';
 import { SEED } from '../../../shared/seed';
 import { corpusIdf, ideaText, projectText, rankMatches } from '../../../shared/match';
 import { localEmbed } from '../../../shared/text';
@@ -76,8 +76,8 @@ export function Landing() {
 
       <Section id="features" title="Features">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[['Originality report', 'A transparent score broken into six measurable parts.'], ['Gap Coach', 'Differentiators, missing features and audiences, tied to the retrieved records.'], ['Winner archive', 'Search and filter projects by domain, event, year and achievement.'], ['Private Idea Vault', 'Version history, team list and SHA-256 file integrity checks.'], ['Judge view', 'Side-by-side evidence for human reviewers, with no automatic verdicts.'], ['Private by default', 'Your ideas join the public index only if you publish them.']].map(([t, d]) => (
-            <article key={t} className="panel p-5"><h3 className="text-lg">{t}</h3><p className="mt-2 text-sm text-mist">{d}</p></article>
+          {[['Bixu AI companion', 'Shape ideas, inspect project briefs, plan an MVP and practise your hackathon pitch with Bixu.'], ['Originality report', 'A transparent score broken into six measurable parts.'], ['Gap Coach', 'Differentiators, missing features and audiences, tied to the retrieved records.'], ['Winner archive', 'Search and filter projects by domain, event, year and achievement.'], ['Private Idea Vault', 'Version history, team list and SHA-256 file integrity checks.'], ['Judge view', 'Side-by-side evidence for human reviewers, with no automatic verdicts.'], ['Private by default', 'Your ideas join the public index only if you publish them.']].map(([t, d]) => (
+            <article key={t} className="panel p-5">{t === 'Bixu AI companion' && <div className="mb-3"><BixuAvatar small /></div>}<h3 className="text-lg">{t}</h3><p className="mt-2 text-sm text-mist">{d}</p></article>
           ))}
         </div>
       </Section>
