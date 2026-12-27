@@ -112,15 +112,17 @@ export function communityRouter(db: Db, auth: RequestHandler) {
 
   r.get('/chats/:id/messages', async (req, res) => {
     const uid = req.user!.id;
-    await ownConversation(req.params.id,uid);
+    const conversationId = String(req.params.id);
+    await ownConversation(conversationId,uid);
     const rows = await db.q(`SELECT id,sender_id "senderId",body,created_at "createdAt"
-      FROM community_messages WHERE conversation_id=$1 ORDER BY created_at ASC LIMIT 200`,[req.params.id]);
+      FROM community_messages WHERE conversation_id=$1 ORDER BY created_at ASC LIMIT 200`,[conversationId]);
     res.json(rows);
   });
 
   r.post('/chats/:id/messages', rateLimit(db, 40, 60_000, 'community-messages', 'You are sending messages too quickly. Please wait a minute.'), async (req, res) => {
     const uid = req.user!.id, input = messageSchema.parse(req.body);
-    const c = await ownConversation(req.params.id,uid);
+    const conversationId = String(req.params.id);
+    const c = await ownConversation(conversationId,uid);
     const [thread] = await db.q('SELECT user_a,user_b FROM community_conversations WHERE id=$1',[c.id]);
     const recipient = thread.user_a === uid ? thread.user_b : thread.user_a;
     const id = randomUUID();
