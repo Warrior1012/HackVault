@@ -1,4 +1,4 @@
-export const DOMAINS = ['Healthcare', 'Agriculture', 'Education', 'Sustainability', 'AI', 'Smart Cities'] as const;
+export const DOMAINS = ['Healthcare', 'Agriculture', 'Education', 'Sustainability', 'AI', 'Smart Cities', 'Other'] as const;
 export type Domain = (typeof DOMAINS)[number];
 
 export interface Idea {
@@ -9,6 +9,7 @@ export interface Project {
   id: string; slug: string; title: string; description: string; problem: string; audience: string;
   features: string[]; tech: string[]; domain: Domain; event: string; year: number; achievement: string;
   team: string; githubUrl: string | null; sourceUrl: string | null; isDemo: boolean;
+  college?: string | null; city?: string | null; state?: string | null; sourceType?: string | null;
 }
 export type Category = 'Close Match' | 'Partial Match' | 'Distant Match';
 export interface Match {
