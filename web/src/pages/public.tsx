@@ -7,6 +7,7 @@ import { SEED } from '../../../shared/seed';
 import { corpusIdf, ideaText, projectText, rankMatches } from '../../../shared/match';
 import { localEmbed } from '../../../shared/text';
 import { EXAMPLE } from './example';
+import { DiscoveryGlobe } from '../components/DiscoveryGlobe';
 
 export const Logo = () => (
   <Link to="/" className="flex items-center gap-2 font-display text-lg font-bold">
@@ -63,6 +64,16 @@ export function Landing() {
           </div>
         </div>
         <LiveExample />
+      </section>
+
+      <section className="atlas-section" aria-labelledby="atlas-title">
+        <div className="atlas-copy">
+          <p className="atlas-kicker">THE WORLD IS YOUR PLAYGROUND</p>
+          <h2 id="atlas-title">Ideas have no borders.</h2>
+          <p>Hackathons bring builders together across disciplines, cities and continents. HackVault gives that work a place to be discovered.</p>
+          <div className="atlas-tags"><span>Discover</span><span>Compare</span><span>Build forward</span></div>
+        </div>
+        <DiscoveryGlobe />
       </section>
 
       <Section id="how" title="How it works">
