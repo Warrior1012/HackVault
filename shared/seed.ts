@@ -3,7 +3,7 @@ import type { Domain, Project } from './types';
 type Row = [string, string, string, string, string]; // title | problem | audience | features (;) | tech (;)
 const EVENTS: Record<Domain, string> = {
   Healthcare: 'DEMO HealthHack', Agriculture: 'DEMO AgriSprint', Education: 'DEMO LearnJam',
-  Sustainability: 'DEMO GreenBuild', AI: 'DEMO AI Forge', 'Smart Cities': 'DEMO CityStack',
+  Sustainability: 'DEMO GreenBuild', AI: 'DEMO AI Forge', 'Smart Cities': 'DEMO CityStack', Other: 'DEMO Open Innovation',
 };
 const DATA: Record<Domain, Row[]> = {
   Healthcare: [
@@ -66,6 +66,7 @@ const DATA: Record<Domain, Row[]> = {
     ['FloodEye', 'Residents get no warning before streets flood during heavy rain', 'residents of low-lying wards', 'Water level sensors;Rainfall-based flood prediction;SMS warnings;Evacuation shelter map', 'ESP32;Python;React'],
     ['CivicDesk', 'Citizens cannot tell which department handles their complaint or its status', 'city residents and ward officers', 'Complaint intake chatbot;Automatic department routing;Status timeline;Escalation on delay', 'Next.js;Gemini API;PostgreSQL'],
   ],
+  Other: [],
 };
 const ACHIEVEMENTS = ['DEMO Winner', 'DEMO Runner-up', 'DEMO Finalist', 'DEMO Participant'];
 export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project';
