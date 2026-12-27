@@ -198,7 +198,12 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
     const bytes = req.body as Buffer;
     if (!Buffer.isBuffer(bytes)) throw new HttpError(400, 'Upload a ZIP or text file');
     const source = extractProjectText(filename, bytes);
-    const extracted = await geminiExtractIdea(source);
+    let extracted;
+    try { extracted = await geminiExtractIdea(source); }
+    catch (e) {
+      console.error('Bixu project extraction failed:', (e as Error).message);
+      throw new HttpError(502, 'Gemini could not safely extract this project. Try a clearer README or TXT brief; no fields were guessed.');
+    }
     res.json({ ...extracted, mode: 'gemini', notice: 'Fields are only prefilled when Gemini supplied a quote found verbatim in your uploaded files. Review and edit every field before analysis. The upload is processed in memory and is not saved.' });
   });
 
