@@ -118,7 +118,7 @@ export function SettingsPage() {
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState('');
   useEffect(()=>{if(data)setForm({name:data.name,handle:data.handle??'',bio:data.bio??'',avatarKey:data.avatarKey||'orbit',skills:data.skills.join(', '),interests:data.interests.join(', '),lookingForTeam:data.lookingForTeam,discoverable:data.discoverable});},[data]);
-  const save = async(e:FormEvent)=>{e.preventDefault();setBusy(true);setNotice('');try{await request('PUT','/community/profile',{...form,skills:split(form.skills),interests:split(form.interests)});setNotice('Profile updated.');await reload();}catch(e:any){setNotice(e.message);}finally{setBusy(false);}};
+  const save = async(e:FormEvent)=>{e.preventDefault();setBusy(true);setNotice('');try{await request('PUT','/community/profile',{...form,skills:split(form.skills),interests:split(form.interests)});window.dispatchEvent(new Event('hv-profile-updated'));setNotice('Profile updated.');await reload();}catch(e:any){setNotice(e.message);}finally{setBusy(false);}};
   return (
     <>
       <PageTitle title="Profile & Settings" sub="Manage your public builder profile, privacy and teammate availability."/>
