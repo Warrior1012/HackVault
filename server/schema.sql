@@ -5,6 +5,40 @@ CREATE TABLE IF NOT EXISTS users (
   provider text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
 CREATE UNIQUE INDEX IF NOT EXISTS users_local_email ON users (lower(email)) WHERE provider = 'local';
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS handle text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_key text NOT NULL DEFAULT 'orbit';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS skills text[] NOT NULL DEFAULT '{}';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS interests text[] NOT NULL DEFAULT '{}';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS looking_for_team boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS discoverable boolean NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+CREATE UNIQUE INDEX IF NOT EXISTS users_handle_unique ON users (lower(handle)) WHERE handle IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS team_requests (
+  id text PRIMARY KEY, from_user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message text NOT NULL, event_name text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','declined')),
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (from_user_id <> to_user_id)
+);
+CREATE INDEX IF NOT EXISTS team_requests_inbox ON team_requests (to_user_id,status,created_at DESC);
+CREATE INDEX IF NOT EXISTS team_requests_outbox ON team_requests (from_user_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS community_conversations (
+  id text PRIMARY KEY, user_a text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_b text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(), CHECK (user_a < user_b), UNIQUE (user_a,user_b)
+);
+CREATE TABLE IF NOT EXISTS community_messages (
+  id text PRIMARY KEY, conversation_id text NOT NULL REFERENCES community_conversations(id) ON DELETE CASCADE,
+  sender_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipient_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body text NOT NULL CHECK (length(body) <= 3000), created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS community_messages_thread ON community_messages (conversation_id,created_at);
+
+
 CREATE TABLE IF NOT EXISTS hackathon_events (
   id serial PRIMARY KEY, name text NOT NULL UNIQUE, is_demo boolean NOT NULL DEFAULT false);
 
