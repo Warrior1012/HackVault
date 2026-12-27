@@ -19,6 +19,7 @@ const AUDIENCES: Record<Domain, string[]> = {
   Sustainability: ['informal waste workers', 'apartment associations', 'small manufacturers', 'school canteens', 'event organisers', 'municipal field staff'],
   AI: ['non-technical small business owners', 'field teams with poor connectivity', 'auditors', 'people using screen readers', 'local government clerks', 'non-English speakers'],
   'Smart Cities': ['street vendors', 'wheelchair users', 'sanitation crews', 'night-time commuters', 'ward-level officials', 'delivery riders'],
+  Other: ['small business owners', 'community organisers', 'public-service teams', 'field operators', 'independent creators', 'local associations'],
 };
 const USE_CASES: Record<Domain, string[]> = {
   Healthcare: ['post-discharge recovery at home', 'screening camps', 'disaster-relief medical tents'],
@@ -27,6 +28,7 @@ const USE_CASES: Record<Domain, string[]> = {
   Sustainability: ['festival and event cleanup', 'campus resource audits', 'producer take-back programmes'],
   AI: ['front-desk support in public offices', 'audit preparation', 'onboarding new field staff'],
   'Smart Cities': ['monsoon flooding response', 'festival crowd management', 'construction-zone safety'],
+  Other: ['small-team operations', 'community service delivery', 'workflow automation'],
 };
 const s = (title: string, why: string, how: string, basedOn: string[] = []): Suggestion => ({ title, why, how, basedOn });
 
