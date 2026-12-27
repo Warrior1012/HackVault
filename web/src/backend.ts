@@ -1,5 +1,6 @@
 // Talks to the Node server. The browser preview build swaps this file for backend.browser.ts.
 export const isPreview = false;
+const API_BASE_URL = ((import.meta as ImportMeta & { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL ?? '').replace(/\\/+$/, '');
 export class ApiError extends Error {
   constructor(message: string, public status: number, public fields: Record<string, string> = {}) { super(message); }
 }
@@ -11,7 +12,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   const isFile = body instanceof Blob;
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_BASE_URL}/api${path}`, {
       method,
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': isFile ? 'application/octet-stream' : 'application/json' } : {}) },
       body: body ? (isFile ? body : JSON.stringify(body)) : undefined,
