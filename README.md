@@ -2,7 +2,7 @@
 *Know What's Built. Build What's Next.*
 
 ## Run it (no accounts or keys needed)
-Requires Node.js 22 or newer.
+Requires Node.js 24.x (the version pinned by the package engine and CI).
 
     npm install
     npm run build
