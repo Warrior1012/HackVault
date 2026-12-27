@@ -7,11 +7,11 @@ import { SEED } from '../../../shared/seed';
 import { corpusIdf, ideaText, projectText, rankMatches } from '../../../shared/match';
 import { localEmbed } from '../../../shared/text';
 import { EXAMPLE } from './example';
-import { DiscoveryGlobe } from '../components/DiscoveryGlobe';
 
-export const Logo = () => (
-  <Link to="/" className="flex items-center gap-2 font-display text-lg font-bold">
-    <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-violet to-electric text-sm">HV</span>HackVault
+export const Logo = ({ mark = false }: { mark?: boolean }) => (
+  <Link to="/" className="flex items-center gap-3.5 font-display text-lg font-bold text-white">
+    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sky-500 font-mono text-xs text-ink">HV</span>
+    <span className={mark ? 'nav-label' : ''}>HackVault</span>
   </Link>
 );
 
@@ -20,13 +20,13 @@ function LiveExample() {
   const matches = useMemo(() => rankMatches(EXAMPLE, localEmbed(ideaText(EXAMPLE)),
     SEED.map((project) => ({ project, vec: localEmbed(projectText(project)) })), 'local', corpusIdf(SEED), 3), []);
   return (
-    <div className="glass rise p-6">
+    <div className="panel p-6">
       <p className="text-xs text-mist">Example idea, scored on demo records</p>
       <h3 className="mt-1 mb-3 text-xl">“{EXAMPLE.title}”</h3>
       <Spectrum matches={matches} />
       <ol className="mt-4 space-y-2">
         {matches.map((m, i) => (
-          <li key={m.project.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/5 px-3 py-2 text-sm">
+          <li key={m.project.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ink px-3 py-2 text-sm">
             <span>{i + 1}. {m.project.title} <span className="text-xs text-mist">(demo)</span></span>
             <span className="flex items-center gap-2"><b className="tabular-nums">{m.overall}</b><Badge category={m.category} /></span>
           </li>
@@ -37,49 +37,39 @@ function LiveExample() {
 }
 
 const Section = ({ id, title, children }: { id: string; title: string; children: React.ReactNode }) => (
-  <section id={id} className="py-14"><h2 className="mb-8 text-3xl font-bold">{title}</h2>{children}</section>
+  <section id={id} className="border-t border-line py-10"><h2 className="mb-6 text-xl">{title}</h2>{children}</section>
 );
 const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
 
 export function Landing() {
   const { user } = useAuth();
-  const cta = '/app/check';
+  const cta = user ? '/app/check' : '/signin';
   return (
     <div className="mx-auto max-w-6xl px-4">
       <header className="flex flex-wrap items-center justify-between gap-3 py-5">
         <Logo />
         <nav className="flex flex-wrap items-center gap-4 text-sm text-mist">
-          {[['how', 'How it works'], ['features', 'Features'], ['benefits', 'Who it helps']].map(([id, l]) => <button key={id} className="cursor-pointer hover:text-white" onClick={() => jump(id)}>{l}</button>)}
-          <Link className="btn btn-ghost" to="/app">{user ? 'Dashboard' : 'Open HackVault'}</Link>
+          {[['how', 'How it works'], ['features', 'Features'], ['benefits', 'Who it helps']].map(([id, l]) => <button key={id} className="cursor-pointer hover:text-snow" onClick={() => jump(id)}>{l}</button>)}
+          <Link className="btn btn-ghost" to={user ? '/app' : '/signin'}>{user ? 'Dashboard' : 'Log in'}</Link>
         </nav>
       </header>
 
       <section className="grid items-center gap-10 py-10 lg:grid-cols-2 lg:py-16">
         <div className="rise">
-          <h1 className="text-4xl leading-tight font-bold sm:text-6xl">Know what's built.<br /><span className="bg-gradient-to-r from-violet to-electric bg-clip-text text-transparent">Build what's next.</span></h1>
-          <p className="mt-5 max-w-xl text-lg text-mist">Before you spend 36 hours on an idea, see which indexed hackathon projects already overlap with it, where yours differs and what to add.</p>
+          <h1 className="text-4xl leading-tight sm:text-5xl">Ideas deserve a history.</h1>
+          <p className="mt-5 max-w-md text-lg text-mist">Discover what's already been built. Understand where your idea overlaps. Find what makes it different.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link className="btn btn-primary" to={cta}>Check your idea</Link>
+            <Link className="btn btn-primary" to={cta} state={{ from: '/app/check' }}>Check your idea</Link>
             <button className="btn btn-ghost" onClick={() => jump('how')}>See how it works</button>
           </div>
         </div>
         <LiveExample />
       </section>
 
-      <section className="atlas-section" aria-labelledby="atlas-title">
-        <div className="atlas-copy">
-          <p className="atlas-kicker">THE WORLD IS YOUR PLAYGROUND</p>
-          <h2 id="atlas-title">Ideas have no borders.</h2>
-          <p>Hackathons bring builders together across disciplines, cities and continents. HackVault gives that work a place to be discovered.</p>
-          <div className="atlas-tags"><span>Discover</span><span>Compare</span><span>Build forward</span></div>
-        </div>
-        <DiscoveryGlobe />
-      </section>
-
       <Section id="how" title="How it works">
         <ol className="grid gap-4 md:grid-cols-4">
           {[['Describe your idea', 'Problem, audience, solution, features and stack.'], ['Compare', 'Vector and keyword search pull the five most relevant indexed projects.'], ['Read the evidence', 'See overlaps and differences field by field, with sources.'], ['Sharpen and record', 'Get gap suggestions, then save timestamped versions privately.']].map(([t, d], i) => (
-            <li key={t} className="glass p-5"><span className="font-display text-3xl text-violet">{i + 1}</span><h3 className="mt-2 text-lg">{t}</h3><p className="mt-1 text-sm text-mist">{d}</p></li>
+            <li key={t} className="panel p-5"><span className="text-sm text-mist">Step {i + 1}</span><h3 className="mt-2 text-lg">{t}</h3><p className="mt-1 text-sm text-mist">{d}</p></li>
           ))}
         </ol>
       </Section>
@@ -87,7 +77,7 @@ export function Landing() {
       <Section id="features" title="Features">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[['Originality report', 'A transparent score broken into six measurable parts.'], ['Gap Coach', 'Differentiators, missing features and audiences, tied to the retrieved records.'], ['Winner archive', 'Search and filter projects by domain, event, year and achievement.'], ['Private Idea Vault', 'Version history, team list and SHA-256 file integrity checks.'], ['Judge view', 'Side-by-side evidence for human reviewers, with no automatic verdicts.'], ['Private by default', 'Your ideas join the public index only if you publish them.']].map(([t, d]) => (
-            <article key={t} className="glass p-5"><h3 className="text-lg">{t}</h3><p className="mt-2 text-sm text-mist">{d}</p></article>
+            <article key={t} className="panel p-5"><h3 className="text-lg">{t}</h3><p className="mt-2 text-sm text-mist">{d}</p></article>
           ))}
         </div>
       </Section>
@@ -95,14 +85,14 @@ export function Landing() {
       <Section id="benefits" title="Who it helps">
         <div className="grid gap-4 md:grid-cols-3">
           {[['Participants', ['Spot crowded ideas early', 'Find a sharper angle', 'Keep a dated record of your work']], ['Judges', ['Search related work quickly', 'Compare submissions with evidence', 'Stay in charge of the decision']], ['Organizers', ['Keep past projects discoverable', 'Import your gallery with source links', 'Encourage building on prior work openly']]].map(([who, items]) => (
-            <article key={who as string} className="glass p-6"><h3 className="text-xl">{who}</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-mist">{(items as string[]).map((x) => <li key={x}>{x}</li>)}</ul></article>
+            <article key={who as string} className="panel p-6"><h3 className="text-xl">{who}</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-mist">{(items as string[]).map((x) => <li key={x}>{x}</li>)}</ul></article>
           ))}
         </div>
       </Section>
 
       <footer className="flex flex-wrap justify-between gap-3 border-t border-line py-8 text-sm text-mist">
         <span>HackVault · Know What's Built. Build What's Next.</span>
-        <span>The bundled projects are fictional demo records.</span>
+        <span className="flex flex-wrap gap-x-4"><Link className="hover:text-snow" to="/terms">Terms</Link><Link className="hover:text-snow" to="/privacy">Privacy</Link><span>The bundled projects are fictional demo records.</span></span>
       </footer>
     </div>
   );
@@ -132,7 +122,7 @@ export function SignIn() {
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <Logo />
-      <div className="glass rise mt-6 space-y-4 p-6">
+      <div className="panel mt-6 space-y-4 p-6">
         {isPreview ? <>
           <h1 className="text-2xl font-bold">Open the preview</h1>
           <p className="text-sm text-mist">No password needed. Sign-up and Google login run in the full app.</p>
@@ -144,7 +134,7 @@ export function SignIn() {
             {input('password', 'Password', 'password', { required: true, minLength: 8, autoComplete: mode === 'login' ? 'current-password' : 'new-password' })}
             <button className="btn btn-primary w-full" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Sign up'}</button>
           </form>
-          <button className="cursor-pointer text-sm text-blue-300 underline" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>
+          <button className="cursor-pointer text-sm text-electric underline" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>
             {mode === 'login' ? 'New here? Sign up' : 'Already have an account? Log in'}
           </button>
         </>}
@@ -159,3 +149,50 @@ export function SignIn() {
     </div>
   );
 }
+
+const Doc = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div className="mx-auto max-w-2xl px-4 py-10">
+    <Logo />
+    <article className="panel mt-6 space-y-5 p-6 text-sm leading-relaxed text-mist">
+      <h1 className="text-2xl text-white">{title}</h1>
+      <p className="rounded-lg border border-partial/40 bg-partial/10 p-3 text-xs text-snow">Draft written for this build. Have it reviewed against your jurisdiction before real users sign up.</p>
+      {children}
+      <p><Link className="text-electric underline" to="/">Back to home</Link></p>
+    </article>
+  </div>
+);
+const H = ({ children }: { children: React.ReactNode }) => <h2 className="pt-2 text-base text-white">{children}</h2>;
+
+export const Terms = () => (
+  <Doc title="Terms of use">
+    <H>What HackVault does</H>
+    <p>HackVault compares your idea with the projects in its index and shows where the wording and features overlap. It also lets you keep private, versioned records of your ideas.</p>
+    <H>Scores are not verdicts</H>
+    <p>A similarity score is not proof of plagiarism, ownership or originality. Scores compare text in the records HackVault has indexed. Use them as one input and check the original sources. The service does not decide who owns an idea.</p>
+    <H>Demo data</H>
+    <p>The bundled projects, events, teams and links are fictional. They exist so the product can be tried without real records.</p>
+    <H>Your content</H>
+    <p>You keep ownership of what you submit. You must have the right to submit it. An idea is private unless you choose to publish it. Publishing makes the latest version, your display name and its details searchable by other signed-in users until you unpublish.</p>
+    <H>Files</H>
+    <p>Uploaded files are not scanned for viruses. A stored SHA-256 hash shows that a file has not changed since upload. It does not prove who created it, and the timestamp comes from the server.</p>
+    <H>Acceptable use</H>
+    <p>Do not upload unlawful content, other people's confidential material, or malware, and do not try to access other users' data.</p>
+    <H>No warranty</H>
+    <p>The service is provided as is, without warranties. Matching weights and cut-offs are hand-set and not validated against human judgement. We may change or stop the service at any time.</p>
+  </Doc>
+);
+
+export const Privacy = () => (
+  <Doc title="Privacy policy">
+    <H>What is stored</H>
+    <p>Your name and email, and either a password hash (demo accounts) or a sign-in managed by Firebase Authentication. Ideas, their version history, team members you list (name, email, role), uploaded files with their hashes, and the originality checks you run.</p>
+    <H>Who can see it</H>
+    <p>Your ideas, versions, team lists and files are private to your account and protected by row-level security in the database. Only ideas you explicitly publish become searchable by others. Deleting an idea removes its history and files.</p>
+    <H>Gemini</H>
+    <p>If Gemini is enabled, your idea text and the text of retrieved projects are sent to Google to produce embeddings and coaching suggestions. Without a Gemini key, matching runs locally on the server and nothing is sent to Google.</p>
+    <H>On your device</H>
+    <p>The browser stores a sign-in token and an unsaved draft of the idea form in local storage. Fonts are loaded from Google Fonts, which means your browser contacts Google when a page loads.</p>
+    <H>Your choices</H>
+    <p>You can unpublish or delete any idea, remove team members and delete uploaded files at any time from the Idea Vault.</p>
+  </Doc>
+);

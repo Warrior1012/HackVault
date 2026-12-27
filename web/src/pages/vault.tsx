@@ -29,7 +29,7 @@ export function Vault() {
         <input className="field mb-3" type="search" aria-label="Search your ideas" placeholder="Search your ideas" value={q} onChange={(e) => setQ(e.target.value)} />
         {shown.length === 0 && <Empty title="No idea has that title" />}
         <div className="grid gap-3 sm:grid-cols-2">{shown.map((i) => (
-          <Link key={i.id} to={`/app/vault/${i.id}`} className="glass rise p-5 hover:!border-violet/70">
+          <Link key={i.id} to={`/app/vault/${i.id}`} className="panel p-5 hover:!border-violet/70">
             <div className="flex flex-wrap gap-2"><span className="chip">{i.domain}</span><span className="chip">{i.published ? 'Published' : 'Private'}</span></div>
             <h3 className="mt-2 text-lg">{i.title}</h3>
             <p className="mt-1 text-xs text-mist">{i.versions} version{i.versions === 1 ? '' : 's'} · {i.documents} file{i.documents === 1 ? '' : 's'} · updated {fmt(i.updatedAt)}</p>
@@ -52,7 +52,7 @@ function Compare({ versions }: { versions: Version[] }) {
   );
   const changed = FIELDS.filter(([k]) => show(va.content[k]) !== show(vb.content[k]));
   return (
-    <section className="glass p-5">
+    <section className="panel p-5">
       <h2 className="text-lg">Compare versions</h2>
       <div className="mt-2 grid grid-cols-2 gap-3">{pick(a, setA, 'From')}{pick(b, setB, 'To')}</div>
       {changed.length === 0 ? <p className="mt-3 text-sm text-mist">These versions have the same content.</p> : changed.map(([k, label]) => (
@@ -102,15 +102,15 @@ export function IdeaPage() {
       <div className="mt-3"><PageTitle title={idea.title} sub={`Created ${fmt(idea.createdAt)} · updated ${fmt(idea.updatedAt)}`} actions={
         <button className="btn btn-ghost" disabled={busy} onClick={() => act(async () => { const r = await request<{ id: string }>('POST', '/checks', latest.content); nav(`/app/report/${r.id}`); })}>Check originality</button>} /></div>
       <div role="tablist" className="mb-4 flex flex-wrap gap-2">{['History', 'Edit', 'Team', 'Documents', 'Sharing'].map((t) => (
-        <button key={t} role="tab" aria-selected={tab === t} className={`btn btn-ghost ${tab === t ? '!border-violet !bg-violet/20' : ''}`}
+        <button key={t} role="tab" aria-selected={tab === t} className={`btn btn-ghost ${tab === t ? '!border-violet !bg-ice' : ''}`}
           onClick={() => { setTab(t); setMsg(''); if (t === 'Edit') setDraft(toDraft(latest.content)); }}>{t}</button>
       ))}</div>
       {msg && <div className="mb-3"><ErrorBox message={msg} /></div>}
 
       {tab === 'History' && <div className="space-y-4">
-        <section className="glass p-5"><h2 className="mb-3 text-lg">Version history</h2>
+        <section className="panel p-5"><h2 className="mb-3 text-lg">Version history</h2>
           <ol className="space-y-2">{idea.versions.map((v) => (
-            <li key={v.id}><details className="rounded-lg bg-white/5 p-3">
+            <li key={v.id}><details className="rounded-lg bg-ink p-3">
               <summary className="cursor-pointer text-sm"><b>Version {v.version}</b> · {fmt(v.createdAt)} · {v.note}</summary>
               <dl className="mt-3 space-y-2">{FIELDS.map(([k, l]) => <div key={k}><dt className="text-xs text-mist">{l}</dt><dd className="text-sm whitespace-pre-wrap">{show(v.content[k])}</dd></div>)}</dl>
               <p className="mt-2 text-xs break-all text-mist">Content SHA-256: {v.contentHash}</p>
@@ -126,7 +126,7 @@ export function IdeaPage() {
           onSubmit={(content) => act(async () => { setData(await request('POST', `/ideas/${id}/versions`, { idea: content, note })); setNote(''); setTab('History'); })} />
       </>}
 
-      {tab === 'Team' && <section className="glass space-y-4 p-5">
+      {tab === 'Team' && <section className="panel space-y-4 p-5">
         <p className="text-sm text-mist">A record of who worked on the idea. Listing someone does not give them access to your vault.</p>
         <form className="grid gap-2 sm:grid-cols-4" onSubmit={addMember} noValidate>
           {(['name', 'email', 'role'] as const).map((k) => <input key={k} className="field" aria-label={k} placeholder={k === 'email' ? 'Email (optional)' : k[0].toUpperCase() + k.slice(1)} value={member[k]} onChange={(e) => setMember({ ...member, [k]: e.target.value })} />)}
@@ -138,12 +138,12 @@ export function IdeaPage() {
         ))}</ul>}
       </section>}
 
-      {tab === 'Documents' && <section className="glass space-y-4 p-5">
+      {tab === 'Documents' && <section className="panel space-y-4 p-5">
         <label className="block text-sm">Upload a document (up to 5 MB{isPreview ? '; 1 MB in this preview' : ''})
           <input className="field mt-1" type="file" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void update('POST', `/ideas/${id}/documents?filename=${encodeURIComponent(f.name)}`, f); }} /></label>
         <p className="text-xs text-mist">A matching hash shows a file is unchanged since upload. It does not prove who created it, and the timestamp comes from this server, not an independent authority.</p>
         {idea.documents.length === 0 ? <p className="text-sm text-mist">No documents yet.</p> : <ul className="space-y-3">{idea.documents.map((d) => (
-          <li key={d.id} className="rounded-xl bg-white/5 p-4">
+          <li key={d.id} className="rounded-md bg-ink p-4">
             <p className="text-sm font-semibold break-all">{d.filename}</p>
             <p className="text-xs text-mist">{(d.size / 1024).toFixed(1)} KB · {fmt(d.createdAt)}</p>
             <p className="mt-1 font-mono text-xs break-all text-mist">SHA-256 {d.sha256}</p>
@@ -158,7 +158,7 @@ export function IdeaPage() {
         ))}</ul>}
       </section>}
 
-      {tab === 'Sharing' && <section className="glass space-y-4 p-5">
+      {tab === 'Sharing' && <section className="panel space-y-4 p-5">
         {idea.publishedSlug ? <>
           <p className="text-sm">Published with your consent on {fmt(idea.consentAt!)}. It appears in the public archive as an unverified submission.</p>
           <div className="flex flex-wrap gap-2"><Link className="btn btn-ghost" to={`/app/archive/${idea.publishedSlug}`}>View public page</Link>

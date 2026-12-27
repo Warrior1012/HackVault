@@ -29,19 +29,19 @@ export function IdeaForm({ draft, onChange, onSubmit, busy, submitLabel, childre
       <label className="block text-sm font-medium">{label}
         <El id={`f-${key}`} className="field mt-1 font-normal" placeholder={placeholder} value={draft[key]} rows={el === 'textarea' ? rows : undefined}
           aria-invalid={!!errors[key]} onChange={(e) => onChange({ ...draft, [key]: e.target.value })} />
-        {errors[key] && <span className="mt-1 block text-xs text-rose-300">{errors[key]}</span>}
+        {errors[key] && <span className="mt-1 block text-xs text-close">{errors[key]}</span>}
       </label>
     );
   };
   return (
-    <form onSubmit={submit} noValidate className="glass space-y-4 p-5 sm:p-6">
+    <form onSubmit={submit} noValidate className="panel space-y-4 p-5 sm:p-6">
       <div className="grid gap-4 sm:grid-cols-2">
         {field('title', 'Project title', 'input', 'A short name')}
         <label className="block text-sm font-medium">Domain
           <select id="f-domain" className="field mt-1" value={draft.domain} onChange={(e) => onChange({ ...draft, domain: e.target.value })}>
             <option value="">Choose a domain</option>{DOMAINS.map((d) => <option key={d}>{d}</option>)}
           </select>
-          {errors.domain && <span className="mt-1 block text-xs text-rose-300">{errors.domain}</span>}
+          {errors.domain && <span className="mt-1 block text-xs text-close">{errors.domain}</span>}
         </label>
       </div>
       {field('problem', 'Problem statement', 'textarea', 'Who struggles with what, and why it matters (30+ characters)')}
