@@ -188,8 +188,13 @@ export const Privacy = () => (
     <p>Your name and email, and either a password hash (demo accounts) or a sign-in managed by Firebase Authentication. Ideas, their version history, team members you list (name, email, role), uploaded files with their hashes, and the originality checks you run.</p>
     <H>Who can see it</H>
     <p>Your ideas, versions, team lists and files are private to your account and protected by row-level security in the database. Only ideas you explicitly publish become searchable by others. Deleting an idea removes its history and files.</p>
-    <H>Gemini</H>
-    <p>If Gemini is enabled, your idea text and the text of retrieved projects are sent to Google to produce embeddings and coaching suggestions. Without a Gemini key, matching runs locally on the server and nothing is sent to Google.</p>
+    <H>Gemini and Bixu</H>
+    <p>If Gemini is enabled, idea text, retrieved project text, Bixu chat prompts, saved Bixu summaries and the text extracted from ZIP/TXT uploads are sent to Google for AI processing. Project uploads are parsed in memory and are not saved by the upload flow. Without a Gemini key, Bixu chat uses built-in rules; automatic project extraction is unavailable.</p>
+    <p>Bixu conversation messages are deleted after 24 hours by the server's scheduled cleanup. A short idea summary is stored only if you explicitly consent to save it in Learning Memory; it remains until you delete it. Saved summaries are retrieved as context and are not used to fine-tune model weights.</p>
+    <H>Voice</H>
+    <p>Voice input uses the speech-recognition service provided by your browser. HackVault does not store audio recordings. Check your browser's own privacy settings for how speech recognition is processed.</p>
+    <H>Community profiles and chats</H>
+    <p>Your builder profile is hidden by default. If you enable discoverability and teammate availability, your display name, handle, bio, avatar, skills and interests appear in Team Finder. Your email is not public. Team requests and direct messages are visible to their participants.</p>
     <H>On your device</H>
     <p>The browser stores a sign-in token and an unsaved draft of the idea form in local storage. Fonts are loaded from Google Fonts, which means your browser contacts Google when a page loads.</p>
     <H>Your choices</H>
