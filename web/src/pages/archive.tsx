@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Badge, DemoTag, Disclaimer, Empty, ErrorBox, Meter, PageTitle, SourceLinks, Spinner, tone, useLoad } from '../ui';
 import type { Match, Project } from '../../../shared/types';
 
-interface Facets { domains: string[]; events: string[]; years: number[]; achievements: string[] }
+interface Facets { domains: string[]; events: string[]; years: number[]; achievements: string[]; states: string[] }
 
 export function Archive() {
   const [params, setParams] = useSearchParams();
@@ -29,8 +29,8 @@ export function Archive() {
         </div>
         <p className="mt-2 text-xs text-mist">Search across indexed titles, problems, features and teams.</p>
       </section>
-      <div className="panel mb-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        {select('domain', 'Domain', facets?.domains)}{select('event', 'Event', facets?.events)}{select('year', 'Year', facets?.years)}{select('achievement', 'Achievement', facets?.achievements)}
+      <div className="panel mb-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+        {select('domain', 'Domain', facets?.domains)}{select('event', 'Event', facets?.events)}{select('year', 'Year', facets?.years)}{select('achievement', 'Achievement', facets?.achievements)}{select('state', 'State', facets?.states)}
         <div className="flex items-center justify-between gap-3 text-xs text-mist sm:col-span-2 lg:col-span-4"><span role="status">{data ? `${data.length} project${data.length === 1 ? '' : 's'} found` : 'Searching the index…'}</span><button className="cursor-pointer underline hover:text-white" onClick={() => { setQ(''); setParams({}); }}>Clear filters</button></div>
       </div>
       {loading ? <Spinner /> : error ? <ErrorBox message={error} retry={reload} /> : data!.length === 0 ? <Empty title="No projects match">Try fewer filters or a different word.</Empty> :
@@ -41,7 +41,7 @@ export function Archive() {
             <p className="mt-2 line-clamp-3 text-sm leading-6 text-mist">{p.description}</p>
             <div className="mt-4 flex flex-wrap gap-1.5">{p.tech.slice(0,4).map((t)=><span className="chip" key={t}>{t}</span>)}</div>
             <div className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-4">
-              <div className="min-w-0"><p className="truncate text-xs font-medium text-white">{p.event}</p><p className="mt-1 text-[11px] text-mist">{p.year} · {p.achievement}</p></div>
+              <div className="min-w-0"><p className="truncate text-xs font-medium text-white">{p.event}</p><p className="mt-1 text-[11px] text-mist">{p.year} · {p.achievement}</p>{(p.college || p.city || p.state) && <p className="mt-1 line-clamp-1 text-[10px] text-mist">{[p.college, p.city, p.state].filter(Boolean).join(' · ')}</p>}</div>
               <span className="shrink-0 text-xs font-semibold text-sky-300 transition-transform group-hover:translate-x-1">Explore ↗</span>
             </div>
           </Link>
@@ -62,12 +62,12 @@ export function ProjectPage() {
       <div className="panel space-y-5 p-6">
         <div className="flex flex-wrap gap-2"><span className="chip">{p.domain}</span><DemoTag p={p} /></div>
         <dl className="grid gap-4 sm:grid-cols-2">
-          {[['Problem statement', p.problem], ['Target audience', p.audience], ['Hackathon', p.event], ['Year', p.year], ['Achievement', p.achievement], ['Team', p.team], ['GitHub URL', p.githubUrl ?? 'Not provided'], ['Original source URL', p.sourceUrl ?? 'Not provided']].map(([k, v]) => (
+          {[['Problem statement', p.problem || 'Not reported in source'], ['Target audience', p.audience || 'Not reported in source'], ['Hackathon', p.event], ['Year', p.year], ['Achievement', p.achievement], ['Team', p.team || 'Not reported in source'], ['College', p.college || 'Not reported in source'], ['City', p.city || 'Not reported in source'], ['State', p.state || 'Not reported in source'], ['Source type', p.sourceType === 'github_claim' ? 'GitHub claim (not independently verified)' : p.sourceType || 'Not specified'], ['GitHub URL', p.githubUrl ?? 'Not provided'], ['Original source URL', p.sourceUrl ?? 'Not provided']].map(([k, v]) => (
             <div key={k} className="min-w-0"><dt className="text-xs text-mist">{k}</dt><dd className="text-sm break-words">{v}</dd></div>
           ))}
         </dl>
-        <div><h2 className="mb-2 text-lg">Features</h2><ul className="list-disc pl-5 text-sm">{p.features.map((f) => <li key={f}>{f}</li>)}</ul></div>
-        <div className="flex flex-wrap gap-2">{p.tech.map((t) => <span key={t} className="chip">{t}</span>)}</div>
+        <div><h2 className="mb-2 text-lg">Features</h2>{p.features.length ? <ul className="list-disc pl-5 text-sm">{p.features.map((f) => <li key={f}>{f}</li>)}</ul> : <p className="text-sm text-mist">A feature-by-feature list was not reported in the source.</p>}</div>
+        <div><h2 className="mb-2 text-lg">Technology</h2>{p.tech.length ? <div className="flex flex-wrap gap-2">{p.tech.map((t) => <span key={t} className="chip">{t}</span>)}</div> : <p className="text-sm text-mist">Technology stack not reported in the source.</p>}</div>
         <SourceLinks p={p} />
       </div>
     </>
