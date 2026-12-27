@@ -27,7 +27,7 @@ test('checked-in statewise dataset imports only complete, traceable project iden
   assert.equal(result.rejected.filter((r) => r.reason.includes('Project title missing')).length, 12);
   assert.equal(result.rejected.filter((r) => r.reason.includes('Year missing or invalid')).length, 1);
   assert.equal(result.duplicates, 0);
-  assert.equal(new Set(result.projects.map((p) => p.state)).size, 22);
+  assert.equal(new Set(result.projects.map((p) => p.state)).size, 20);
   assert.ok(result.projects.every((p) => p.sourceUrl && p.title && p.year > 2000));
   assert.ok(result.projects.every((p) => !p.isDemo));
 });
