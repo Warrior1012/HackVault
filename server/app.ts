@@ -5,10 +5,23 @@ import { z } from 'zod';
 import { apiRouter } from './routes';
 import { HttpError } from './errors';
 import type { Db } from './db';
+import { config } from './config';
 
 export function createApp(db: Db) {
   const app = express();
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && config.corsOrigins.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+  app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }));
   app.use((_req, res, next) => {
     res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY' });
     next();
