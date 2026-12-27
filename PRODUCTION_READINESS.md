@@ -7,8 +7,8 @@ This document separates verified deployment facts from work that still requires 
 ## Verified at review time
 
 - Repository: `Warrior1012/HackVault`, default branch `main`.
-- Frontend: Vercel production deployment reported `READY` for commit `1dc1b5bdacc37f137209ecf4a9963fbfd3678e92`.
-- API: Render web service `hackvault-demo-api` reported active; most recent deployment event reported success for the same commit.
+- Frontend: Vercel production deployment reported `READY` for the previously reviewed deployment. The maintenance commit `1b98c168741403bd209679d05b2625e18fb6663c` is being rolled out separately; verify its deployment before treating it as live.
+- API: Render web service `hackvault-demo-api` reported active before the maintenance commit; its deployment for the maintenance commit must complete successfully before release.
 - Render startup log reported `database: postgres · auth: demo · AI: gemini`.
 - Render PostgreSQL database `hackvault-demo-db` reported plan `free`, status `available`, and expiry `2027-01-26T21:36:03Z`.
 - The database has an empty external IP allowlist. A read-only database inspection from the connected maintenance environment was therefore blocked. Do not open the database to the public internet just to run an inspection.

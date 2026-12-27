@@ -11,13 +11,19 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   const token = await tokenSource();
   const isFile = body instanceof Blob;
   let res: Response;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 45_000);
   try {
     res = await fetch(`${API_BASE_URL}/api${path}`, {
       method,
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': isFile ? 'application/octet-stream' : 'application/json' } : {}) },
       body: body ? (isFile ? body : JSON.stringify(body)) : undefined,
+      signal: controller.signal,
     });
-  } catch { throw new ApiError('Cannot reach the server. Check that it is running.', 0); }
+  } catch {
+    if (controller.signal.aborted) throw new ApiError('The server took too long to respond. Please retry.', 408);
+    throw new ApiError('Cannot reach the server. Check your connection and try again.', 0);
+  } finally { window.clearTimeout(timeout); }
   if (!res.ok) {
     const e = await res.json().catch(() => ({}));
     if (res.status === 401 && !path.startsWith('/auth')) window.dispatchEvent(new Event('hv-signed-out'));
