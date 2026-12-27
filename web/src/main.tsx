@@ -4,7 +4,7 @@ import { HashRouter, MemoryRouter, Link, NavLink, Outlet, Route, Routes } from '
 import './styles.css';
 import { AuthProvider, useAuth } from './auth';
 import { isPreview } from './backend';
-import { Landing, SignIn, Logo } from './pages/public';
+import { Landing, Logo } from './pages/public';
 import { Dashboard, Check, ReportPage } from './pages/check';
 import { Archive, ProjectPage, Judge } from './pages/archive';
 import { Vault, IdeaPage } from './pages/vault';
