@@ -24,3 +24,37 @@ h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; letter-spacin
 @keyframes rise { from { transform: translateY(10px); opacity: .3 } to { transform: none; opacity: 1 } }
 .rise { animation: rise .45s ease-out both; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+/* Explorer's Atlas: integrated globe artwork */
+.atlas-section { position: relative; display: grid; grid-template-columns: minmax(0, .85fr) minmax(22rem, 1.15fr); align-items: center; gap: 2rem; min-height: 34rem; margin: 1rem 0 3rem; padding: 2.5rem clamp(1rem, 4vw, 3.5rem); overflow: hidden; border: 1px solid #6de0c51c; border-radius: 1.6rem; background: radial-gradient(ellipse at 76% 48%, #0d77722a, transparent 47%), linear-gradient(120deg, #0b1424, #08101d 65%, #0b1b25); }
+.atlas-section:before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .2; background-image: linear-gradient(#8debd00b 1px, transparent 1px), linear-gradient(90deg, #8debd00b 1px, transparent 1px); background-size: 44px 44px; mask-image: linear-gradient(90deg, transparent, #000); }
+.atlas-copy { position: relative; z-index: 2; max-width: 28rem; }
+.atlas-kicker { color: #75d8c1; font-size: .68rem; font-weight: 800; letter-spacing: .2em; }
+.atlas-copy h2 { margin-top: .8rem; font-size: clamp(2.2rem, 4vw, 3.6rem); line-height: 1.05; font-weight: 700; }
+.atlas-copy p:not(.atlas-kicker) { margin-top: 1.2rem; max-width: 26rem; color: #a7b8c8; line-height: 1.8; }
+.atlas-tags { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.7rem; }
+.atlas-tags span { padding: .4rem .75rem; border: 1px solid #70d9c34a; border-radius: 99px; color: #b9e9dc; font-size: .72rem; letter-spacing: .04em; background: #70d9c30b; }
+.discovery-globe { position: relative; width: min(100%, 34rem); aspect-ratio: 1; justify-self: center; display: grid; place-items: center; isolation: isolate; }
+.globe-halo { position: absolute; width: 74%; aspect-ratio: 1; border-radius: 50%; background: #36c7a51a; filter: blur(38px); }
+.globe-sphere { position: relative; width: 67%; aspect-ratio: 1; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 32% 27%, #286e7a 0, #12404f 35%, #0b2537 68%, #061321 100%); box-shadow: inset -28px -12px 48px #020812c9, inset 12px 8px 28px #b1fff22b, 0 0 0 1px #a3f6e833, 0 0 45px #38c9aa2c, 0 0 100px #38c9aa12; animation: globe-float 8s ease-in-out infinite; }
+.globe-sphere:before { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; background: linear-gradient(110deg, #b4fff222, transparent 38%, #020a1c9c 94%); pointer-events: none; }
+.globe-grid { position: absolute; inset: -5%; z-index: 1; border: 1px solid #9fe9db26; border-radius: 50%; pointer-events: none; }
+.globe-grid-lat { background: repeating-linear-gradient(0deg, transparent 0 13%, #a3eadb19 13.2% 13.5%, transparent 13.7% 25%); }
+.globe-grid-long { inset: 0 22%; border-width: 1px; background: repeating-linear-gradient(90deg, transparent 0 24%, #a3eadb1c 24.4% 24.8%, transparent 25.2% 49%); }
+.globe-land { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 5px #7fe6c04a); animation: globe-map-drift 32s linear infinite; }
+.globe-shade { position: absolute; z-index: 4; inset: 0; border-radius: inherit; box-shadow: inset -30px -5px 45px #020914d9, inset 5px 0 22px #b5fff21c; pointer-events: none; }
+.globe-orbit { position: absolute; z-index: -1; width: 92%; height: 31%; border: 1px solid #71d8c42b; border-radius: 50%; transform: rotate(-24deg); }
+.globe-orbit-two { width: 105%; height: 43%; transform: rotate(36deg); border-color: #71d8c416; }
+.globe-hotspot { position: absolute; z-index: 5; width: 1.1rem; height: 1.1rem; padding: 0; border: 0; border-radius: 50%; background: transparent; transform: translate(-50%, -50%); cursor: pointer; }
+.globe-hotspot span { position: absolute; inset: 4px; border-radius: 50%; background: #b3fff0; box-shadow: 0 0 0 3px #65e1c34a, 0 0 13px 4px #65e1c3a6; }
+.globe-hotspot.is-active span { inset: 1px; background: #fff; box-shadow: 0 0 0 5px #65e1c34a, 0 0 22px 8px #65e1c3c7; }
+.globe-caption { position: absolute; z-index: 6; right: 2%; bottom: 9%; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: .55rem; padding: .8rem 1rem; border: 1px solid #8be8d22c; border-radius: .85rem; background: #071622d9; backdrop-filter: blur(14px); box-shadow: 0 12px 35px #0005; }
+.globe-caption > span:nth-child(2) { color: #80cdbb; font-size: .58rem; letter-spacing: .15em; }
+.globe-caption strong { grid-column: 2; margin-top: .18rem; font-size: .86rem; font-weight: 600; }
+.globe-live-dot { width: .45rem; height: .45rem; border-radius: 50%; background: #72e2bd; box-shadow: 0 0 12px #72e2bd; }
+.globe-coordinates { position: absolute; z-index: 5; left: 9%; bottom: 16%; color: #80cdbb77; font-size: .58rem; letter-spacing: .2em; }
+@keyframes globe-float { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-9px) rotate(1deg); } }
+@keyframes globe-map-drift { from { transform: translateX(-1.5%) scale(1.04); } to { transform: translateX(1.5%) scale(1.04); } }
+@media (max-width: 760px) { .atlas-section { grid-template-columns: 1fr; gap: .5rem; padding: 2rem 1.2rem 1rem; } .discovery-globe { width: min(100%, 27rem); margin-top: -1rem; } .atlas-copy { max-width: 34rem; } }
+@media (prefers-reduced-motion: reduce) { .globe-sphere, .globe-land { animation: none !important; } }
