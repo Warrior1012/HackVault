@@ -118,7 +118,7 @@ export function parseWinnerCsv(source: string): WinnerCsvResult {
     }
 
     const key = [event, yearText, clean(row.College), clean(row['Team name']), title, sourceUrl]
-      .map((v) => v.toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
+      .map((v) => (v ?? '').toLowerCase().replace(/\s+/g, ' ').trim()).join('|');
     if (seen.has(key)) { duplicates++; continue; }
     seen.add(key);
 
