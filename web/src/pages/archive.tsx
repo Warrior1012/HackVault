@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Badge, DemoTag, Disclaimer, Empty, ErrorBox, Meter, PageTitle, ProjectTable, SourceLinks, Spinner, tone, useLoad } from '../ui';
+import { Badge, DemoTag, Disclaimer, Empty, ErrorBox, Meter, PageTitle, SourceLinks, Spinner, tone, useLoad } from '../ui';
 import type { Match, Project } from '../../../shared/types';
 
 interface Facets { domains: string[]; events: string[]; years: number[]; achievements: string[] }
@@ -20,17 +20,32 @@ export function Archive() {
   );
   return (
     <>
-      <PageTitle title="Winner Archive" sub="Hackathon projects in the index. Bundled records are fictional and labelled DEMO." />
-      <div className="panel mb-5 space-y-3 p-4">
-        <input className="field" type="search" aria-label="Search projects" placeholder="Search title, problem, feature or team" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {select('domain', 'Domain', facets?.domains)}{select('event', 'Event', facets?.events)}{select('year', 'Year', facets?.years)}{select('achievement', 'Achievement', facets?.achievements)}
+      <PageTitle title="Winner Arena" sub="Explore indexed hackathon projects, learn from their approach and find ideas worth building on. Demo records are clearly labelled." />
+      <section className="mx-auto mb-7 max-w-3xl text-center">
+        <p className="eyebrow mb-3">THE PROJECT DISCOVERY ARENA</p>
+        <div className="relative">
+          <input className="field !rounded-2xl !border-sky-400/30 !bg-space-850/90 !py-4 !pl-12 text-base shadow-[0_18px_60px_rgba(14,165,233,.08)]" type="search" aria-label="Search projects" placeholder="Search ideas, problems, technologies or teams…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <svg className="absolute top-1/2 left-4 size-5 -translate-y-1/2 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="7.2"/><path d="m16.2 16.2 4.2 4.2"/></svg>
         </div>
-        <div className="flex justify-between text-xs text-mist"><span role="status">{data ? `${data.length} project${data.length === 1 ? '' : 's'}` : ''}</span>
-          <button className="cursor-pointer underline" onClick={() => { setQ(''); setParams({}); }}>Clear filters</button></div>
+        <p className="mt-2 text-xs text-mist">Search across indexed titles, problems, features and teams.</p>
+      </section>
+      <div className="panel mb-5 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        {select('domain', 'Domain', facets?.domains)}{select('event', 'Event', facets?.events)}{select('year', 'Year', facets?.years)}{select('achievement', 'Achievement', facets?.achievements)}
+        <div className="flex items-center justify-between gap-3 text-xs text-mist sm:col-span-2 lg:col-span-4"><span role="status">{data ? `${data.length} project${data.length === 1 ? '' : 's'} found` : 'Searching the index…'}</span><button className="cursor-pointer underline hover:text-white" onClick={() => { setQ(''); setParams({}); }}>Clear filters</button></div>
       </div>
       {loading ? <Spinner /> : error ? <ErrorBox message={error} retry={reload} /> : data!.length === 0 ? <Empty title="No projects match">Try fewer filters or a different word.</Empty> :
-        <ProjectTable projects={data!} />}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{data!.map((p) => (
+          <Link key={p.id} to={`/app/archive/${p.slug}`} className="group panel flex min-h-64 flex-col p-5 transition duration-200 ease-out hover:-translate-y-1 hover:!border-sky-400/50 hover:shadow-[0_18px_48px_rgba(14,165,233,.10)] focus-visible:-translate-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="chip">{p.domain}</span><DemoTag p={p}/></div>
+            <h2 className="mt-4 text-lg font-semibold transition-colors group-hover:text-sky-300">{p.title}</h2>
+            <p className="mt-2 line-clamp-3 text-sm leading-6 text-mist">{p.description}</p>
+            <div className="mt-4 flex flex-wrap gap-1.5">{p.tech.slice(0,4).map((t)=><span className="chip" key={t}>{t}</span>)}</div>
+            <div className="mt-auto flex items-end justify-between gap-3 border-t border-line pt-4">
+              <div className="min-w-0"><p className="truncate text-xs font-medium text-white">{p.event}</p><p className="mt-1 text-[11px] text-mist">{p.year} · {p.achievement}</p></div>
+              <span className="shrink-0 text-xs font-semibold text-sky-300 transition-transform group-hover:translate-x-1">Explore ↗</span>
+            </div>
+          </Link>
+        ))}</div>}
     </>
   );
 }
