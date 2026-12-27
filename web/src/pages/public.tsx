@@ -43,14 +43,14 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
 
 export function Landing() {
   const { user } = useAuth();
-  const cta = user ? '/app/check' : '/signin';
+  const cta = '/app/check';
   return (
     <div className="mx-auto max-w-6xl px-4">
       <header className="flex flex-wrap items-center justify-between gap-3 py-5">
         <Logo />
         <nav className="flex flex-wrap items-center gap-4 text-sm text-mist">
           {[['how', 'How it works'], ['features', 'Features'], ['benefits', 'Who it helps']].map(([id, l]) => <button key={id} className="cursor-pointer hover:text-white" onClick={() => jump(id)}>{l}</button>)}
-          <Link className="btn btn-ghost" to={user ? '/app' : '/signin'}>{user ? 'Dashboard' : 'Log in'}</Link>
+          <Link className="btn btn-ghost" to="/app">{user ? 'Dashboard' : 'Open HackVault'}</Link>
         </nav>
       </header>
 
@@ -59,7 +59,7 @@ export function Landing() {
           <h1 className="text-4xl leading-tight font-bold sm:text-6xl">Know what's built.<br /><span className="bg-gradient-to-r from-violet to-electric bg-clip-text text-transparent">Build what's next.</span></h1>
           <p className="mt-5 max-w-xl text-lg text-mist">Before you spend 36 hours on an idea, see which indexed hackathon projects already overlap with it, where yours differs and what to add.</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link className="btn btn-primary" to={cta} state={{ from: '/app/check' }}>Check your idea</Link>
+            <Link className="btn btn-primary" to={cta}>Check your idea</Link>
             <button className="btn btn-ghost" onClick={() => jump('how')}>See how it works</button>
           </div>
         </div>
