@@ -8,6 +8,7 @@ import { config } from './config';
 import { findMatches } from './engine';
 import { geminiCoach } from './ai';
 import { bixuRouter } from './bixu';
+import { communityRouter } from './community';
 import { HttpError } from './errors';
 import { ideaSchema, memberSchema } from '../shared/schemas';
 import { ruleCoach } from '../shared/coach';
@@ -43,6 +44,7 @@ export function apiRouter(db: Db) {
   });
   r.get('/me', auth, (req, res) => { res.json(req.user); });
   r.use('/bixu', bixuRouter(db, auth));
+  r.use('/community', communityRouter(db, auth));
 
   // ---------- public archive ----------
   r.get('/facets', async (_req, res) => {
