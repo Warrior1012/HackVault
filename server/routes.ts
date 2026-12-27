@@ -54,18 +54,20 @@ export function apiRouter(db: Db) {
       events: await col('SELECT DISTINCT e.name v FROM projects p JOIN hackathon_events e ON e.id=p.event_id ORDER BY 1'),
       years: await col('SELECT DISTINCT year v FROM projects ORDER BY 1 DESC'),
       achievements: await col('SELECT DISTINCT achievement v FROM projects ORDER BY 1'),
+      states: await col("SELECT DISTINCT state v FROM projects WHERE state IS NOT NULL AND state <> '' ORDER BY 1"),
     });
   });
   r.get('/projects', async (req, res) => {
     const f = z.object({ q: z.string().max(200).default(''), domain: z.string().default(''), event: z.string().default(''),
-      year: z.string().regex(/^\d{0,4}$/).default(''), achievement: z.string().default('') }).parse(req.query);
+      year: z.string().regex(/^\d{0,4}$/).default(''), achievement: z.string().default(''), state: z.string().max(100).default('') }).parse(req.query);
     const where: string[] = [], params: unknown[] = [];
     const add = (sql: (n: string) => string, v: unknown) => { params.push(v); where.push(sql(`$${params.length}`)); };
-    if (f.q.trim()) add((n) => `(p.search @@ websearch_to_tsquery('english',${n}) OR p.title ILIKE '%'||${n}||'%' OR p.team_name ILIKE '%'||${n}||'%')`, f.q.trim());
+    if (f.q.trim()) add((n) => `(p.search @@ websearch_to_tsquery('english',${n}) OR p.title ILIKE '%'||${n}||'%' OR p.team_name ILIKE '%'||${n}||'%' OR p.college ILIKE '%'||${n}||'%' OR p.city ILIKE '%'||${n}||'%' OR p.state ILIKE '%'||${n}||'%')`, f.q.trim());
     if (f.domain) add((n) => `p.domain=${n}`, f.domain);
     if (f.event) add((n) => `e.name=${n}`, f.event);
     if (f.year) add((n) => `p.year=${n}`, Number(f.year));
     if (f.achievement) add((n) => `p.achievement=${n}`, f.achievement);
+    if (f.state) add((n) => `p.state=${n}`, f.state);
     res.json(await db.q(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY p.year DESC, p.title`, params));
   });
   const project = async (slug: unknown) => {
