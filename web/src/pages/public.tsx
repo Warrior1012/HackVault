@@ -173,8 +173,13 @@ export const Terms = () => (
     <p>The bundled projects, events, teams and links are fictional. They exist so the product can be tried without real records.</p>
     <H>Your content</H>
     <p>You keep ownership of what you submit. You must have the right to submit it. An idea is private unless you choose to publish it. Publishing makes the latest version, your display name and its details searchable by other signed-in users until you unpublish.</p>
-    <H>Files</H>
-    <p>Uploaded files are not scanned for viruses. A stored SHA-256 hash shows that a file has not changed since upload. It does not prove who created it, and the timestamp comes from the server.</p>
+    <H>Files and AI assistance</H>
+    <p>Bixu can provide suggestions, draft presentations and help inspect project source files. AI output can be wrong or incomplete; review it before relying on it. Similarity results and Bixu suggestions are not guarantees of originality, safety, quality or winning. ZIP/TXT inspection is limited to readable source files and does not execute uploaded code.</p>
+    <p>Raw project uploads are processed in memory and not retained by the upload flow. Bixu chat messages are deleted after 24 hours. A summary is retained only when you explicitly save it to Learning Memory, and you can delete that summary later.</p>
+    <H>Community</H>
+    <p>Team Finder is opt-in. You are responsible for the content of your profile, team requests and direct messages. Only share information you are comfortable disclosing to the people involved.</p>
+    <H>Stored files</H>
+    <p>Files added to Idea Vault remain stored until you delete them or the parent idea. They are not scanned for viruses. A stored SHA-256 hash shows that a file has not changed since upload. It does not prove who created it, and the timestamp comes from the server.</p>
     <H>Acceptable use</H>
     <p>Do not upload unlawful content, other people's confidential material, or malware, and do not try to access other users' data.</p>
     <H>No warranty</H>
