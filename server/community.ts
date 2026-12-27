@@ -30,7 +30,7 @@ export function communityRouter(db: Db, auth: RequestHandler) {
   r.put('/profile', async (req, res) => {
     const uid = req.user!.id, p = profileSchema.parse(req.body);
     try {
-      await db.q(`UPDATE users SET name=$2,handle=$3,bio=$4,avatar_key=$5,skills=$6,interests=$7,
+      await db.q(`UPDATE users SET name=$2,handle=$3,bio=$4,avatar_key=$5,skills=$6,interests=$7,updated_at=now(),
         looking_for_team=$8,discoverable=$9 WHERE id=$1`,
         [uid,p.name,p.handle.toLowerCase(),p.bio,p.avatarKey,p.skills,p.interests,p.lookingForTeam,p.discoverable]);
     } catch (e: any) {
