@@ -122,9 +122,19 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
        WHERE p.search @@ websearch_to_tsquery('english',$1)
           OR p.title ILIKE '%'||$1||'%'
        ORDER BY p.is_demo ASC,p.year DESC LIMIT 8`, [terms || input.message]);
-    const reply = config.geminiKey
-      ? await geminiBixu({ message: input.message, history: thread.history, projects, memories: thread.memories.map((m) => `${m.title}: ${m.summary}`) })
-      : ruleReply(input.message, projects);
+    let mode: 'gemini' | 'rules' = config.geminiKey ? 'gemini' : 'rules';
+    let notice: string | undefined;
+    let reply: BixuReply;
+    if (config.geminiKey) {
+      try {
+        reply = await geminiBixu({ message: input.message, history: thread.history, projects, memories: thread.memories.map((m) => `${m.title}: ${m.summary}`) });
+      } catch (e) {
+        console.error('Bixu Gemini request failed:', (e as Error).message);
+        reply = ruleReply(input.message, projects);
+        mode = 'rules';
+        notice = 'Gemini is unavailable right now. This answer uses built-in guidance and retrieved records instead.';
+      }
+    } else reply = ruleReply(input.message, projects);
     const stored = await db.asUser(uid, async (q) => {
       const userId = randomUUID(), assistantId = randomUUID();
       await q('INSERT INTO bixu_messages (id,thread_id,user_id,role,content,sources) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -134,8 +144,8 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
       await q('UPDATE bixu_threads SET updated_at=now() WHERE id=$1', [threadId]);
       return { userId, assistantId };
     });
-    res.json({ threadId, ...reply, mode: config.geminiKey ? 'gemini' : 'rules',
-      model: config.geminiKey ? config.textModel : 'built-in rules', messageIds: stored });
+    res.json({ threadId, ...reply, mode, notice,
+      model: mode === 'gemini' ? config.textModel : 'built-in rules', messageIds: stored });
   });
 
   r.get('/memory', async (req, res) => {
