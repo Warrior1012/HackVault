@@ -47,7 +47,7 @@ export function communityRouter(db: Db, auth: RequestHandler) {
     const rows = await db.q(`SELECT id,name,handle,bio,avatar_key "avatarKey",skills,interests
       FROM users WHERE id<>$1 AND discoverable=true AND looking_for_team=true
       AND ($2='' OR name ILIKE '%'||$2||'%' OR handle ILIKE '%'||$2||'%' OR bio ILIKE '%'||$2||'%'
-        OR EXISTS (SELECT 1 FROM unnest(skills || interests) v WHERE v ILIKE '%'||$2||'%'))
+        OR EXISTS (SELECT 1 FROM unnest(skills || interests) AS skill(value) WHERE skill.value ILIKE '%'||$2||'%'))
       ORDER BY updated_at DESC NULLS LAST, name LIMIT 60`, [uid,q]);
     res.json(rows);
   });
