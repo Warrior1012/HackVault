@@ -9,11 +9,13 @@ import { Check, ReportPage } from './pages/check';
 import { Dashboard } from './pages/earth';
 import { Archive, ProjectPage, Judge } from './pages/archive';
 import { Vault, IdeaPage } from './pages/vault';
+import { IdeaLab } from './pages/lab';
 
 const I = (d: string) => <svg className="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 const NAV: [string, string, string, string][] = [
   ['/app', 'Global Earth', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18', 'text-sky-400'],
   ['/app/check', 'Check Idea', 'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11', 'text-rose-400'],
+  ['/app/lab', 'AI Idea Lab', 'M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'text-cyan-300'],
   ['/app/judge', 'Judge View', 'M12 3v18M5 8l7-5 7 5M4 14l3-6 3 6a3 3 0 0 1-6 0zM14 14l3-6 3 6a3 3 0 0 1-6 0z', 'text-amber-400'],
   ['/app/archive', 'Winner Archive', 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z', 'text-emerald-400'],
   ['/app/vault', 'Idea Vault', 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18M9 15h6', 'text-sky-400'],
@@ -89,6 +91,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/app" element={<Shell />}>
             <Route index element={<Dashboard />} />
             <Route path="check" element={<Check />} />
+            <Route path="lab" element={<IdeaLab />} />
             <Route path="report/:id" element={<ReportPage />} />
             <Route path="archive" element={<Archive />} />
             <Route path="archive/:slug" element={<ProjectPage />} />
