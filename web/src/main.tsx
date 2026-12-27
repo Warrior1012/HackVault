@@ -1,6 +1,6 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, MemoryRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, MemoryRouter, Link, NavLink, Outlet, Route, Routes } from 'react-router-dom';
 import './styles.css';
 import { AuthProvider, useAuth } from './auth';
 import { isPreview } from './backend';
@@ -12,10 +12,24 @@ import { Vault, IdeaPage } from './pages/vault';
 const NAV = [['/app', 'Dashboard'], ['/app/check', 'Idea Checker'], ['/app/archive', 'Winner Archive'], ['/app/vault', 'Idea Vault'], ['/app/judge', 'Judge View']];
 
 function Shell() {
-  const { user, logout, config } = useAuth();
+  const { user, logout, config, demo } = useAuth();
   const [open, setOpen] = useState(false);
-  const here = useLocation().pathname;
-  if (!user) return <Navigate to="/signin" state={{ from: here }} replace />;
+
+  // Local/demo mode opens as a guest demo session instead of forcing a sign-in screen.
+  useEffect(() => {
+    if (!user && config.auth !== 'firebase') {
+      void demo();
+    }
+  }, [user, config.auth, demo]);
+
+  if (!user) {
+    return (
+      <p className="p-8 text-mist" role="status">
+        {config.auth === 'firebase' ? 'Sign in is required because Firebase authentication is enabled.' : 'Opening HackVault demo…'}
+      </p>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 md:flex md:gap-8">
       <aside className="py-4 md:sticky md:top-0 md:flex md:h-screen md:w-52 md:shrink-0 md:flex-col md:py-6">
