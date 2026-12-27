@@ -7,6 +7,7 @@ const env = process.env;
 export const config = {
   port: Number(env.PORT ?? 8080),
   databaseUrl: env.DATABASE_URL || '',
+  corsOrigins: (env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:8080').split(',').map((x) => x.trim()).filter(Boolean),
   dataDir: env.DATA_DIR || path.resolve('data'),
   geminiKey: env.GEMINI_API_KEY || '',
   geminiBaseUrl: env.GEMINI_BASE_URL || undefined, // only for tests or a proxy
