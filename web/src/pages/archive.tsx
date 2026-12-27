@@ -79,6 +79,9 @@ export function Judge() {
   const slug = params.get('project');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState(0);
+  const [rubric, setRubric] = useState<Record<string, number>>({ problem:3, users:3, feasibility:3, prototype:3, impact:3, responsibility:3 });
+  const rubricItems = [['problem','Problem clarity'],['users','User validation'],['feasibility','Technical feasibility'],['prototype','Working prototype'],['impact','Impact and measurement'],['responsibility','Privacy and responsible design']] as const;
+  const rubricScore = (Object.values(rubric).reduce((a,b)=>a+b,0) / rubricItems.length).toFixed(1);
   const all = useLoad<Project[]>('/projects');
   const subject = useLoad<Project>(slug ? `/projects/${slug}` : null);
   const related = useLoad<{ matches: Match[]; mode: string }>(slug ? `/projects/${slug}/related` : null);
@@ -121,6 +124,11 @@ export function Judge() {
             <div className="mt-4 grid gap-3 sm:grid-cols-4"><Meter label="Problem" value={m.scores.problem} /><Meter label="Features" value={m.scores.features} /><Meter label="Audience" value={m.scores.audience} /><Meter label="Technology" value={m.scores.tech} /></div>
           </section>
           <div className="mt-4 grid gap-4 md:grid-cols-2">{column(subject.data, 'Project under review')}{column(m.project, 'Related project')}</div>
+          <section className="panel mt-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg">Human review rubric</h2><p className="text-xs text-mist">A consistent checklist for judges. This score is your own assessment, not an AI verdict.</p></div><div className="font-mono text-2xl font-semibold text-sky-300">{rubricScore}<span className="text-sm text-mist"> / 5</span></div></div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">{rubricItems.map(([key,label])=><label key={key} className="rounded-xl border border-line bg-ink p-3 text-sm"><span className="flex justify-between gap-3"><b>{label}</b><span className="font-mono text-sky-300">{rubric[key]}/5</span></span><input className="mt-3 w-full accent-sky-400" type="range" min="1" max="5" step="1" value={rubric[key]} onChange={e=>setRubric(v=>({...v,[key]:Number(e.target.value)}))}/><span className="mt-1 flex justify-between text-[10px] text-mist"><span>Needs work</span><span>Excellent</span></span></label>)}</div>
+            <p className="mt-3 text-xs text-mist">Use this as a discussion aid. It is not saved as an official result and must never be used as an automatic disqualification.</p>
+          </section>
         </>}
     </>
   );
