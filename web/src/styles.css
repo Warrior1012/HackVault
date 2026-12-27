@@ -1,0 +1,26 @@
+@import "tailwindcss";
+@theme {
+  --color-ink: #070b1a; --color-panel: #0e1530; --color-line: #26305a; --color-mist: #9aa6cf; --color-snow: #eef1ff;
+  --color-violet: #8b5cf6; --color-electric: #3b82f6; --color-close: #fb7185; --color-partial: #fbbf24; --color-distant: #34d399;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif; --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+}
+:root { color-scheme: dark; }
+body { background: radial-gradient(60rem 40rem at 85% -10%, #8b5cf633, transparent 65%), radial-gradient(50rem 35rem at -10% 15%, #3b82f626, transparent 65%), var(--color-ink);
+  background-attachment: fixed; color: var(--color-snow); font-family: var(--font-sans); min-height: 100vh; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; letter-spacing: -0.01em; }
+:focus-visible { outline: 2px solid var(--color-electric); outline-offset: 2px; }
+@layer components {
+  .glass { background: linear-gradient(160deg, #ffffff0f, #ffffff05); border: 1px solid #a5b4fc24; border-radius: 1rem; backdrop-filter: blur(14px); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: .7rem; padding: .6rem 1.1rem; font-weight: 600; font-size: .9rem; cursor: pointer; transition: transform .15s, filter .15s, background .15s; }
+  .btn:hover { transform: translateY(-1px); filter: brightness(1.12); }
+  .btn:disabled { opacity: .55; cursor: wait; transform: none; }
+  .btn-primary { background: linear-gradient(100deg, var(--color-violet), var(--color-electric)); color: white; box-shadow: 0 8px 30px -12px var(--color-violet); }
+  .btn-ghost { border: 1px solid var(--color-line); background: #ffffff08; }
+  .btn-danger { border: 1px solid #fb718566; color: #fda4af; }
+  .field { width: 100%; background: #0a1028; border: 1px solid var(--color-line); border-radius: .65rem; padding: .6rem .8rem; font-size: .9rem; color: var(--color-snow); }
+  .field::placeholder { color: #66739f; }
+  .chip { display: inline-block; border: 1px solid var(--color-line); border-radius: 99px; padding: .15rem .6rem; font-size: .75rem; color: var(--color-mist); }
+}
+@keyframes rise { from { transform: translateY(10px); opacity: .3 } to { transform: none; opacity: 1 } }
+.rise { animation: rise .45s ease-out both; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

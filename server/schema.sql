@@ -1,0 +1,80 @@
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE IF NOT EXISTS users (
+  id text PRIMARY KEY, email text, name text NOT NULL, password_hash text,
+  provider text NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE UNIQUE INDEX IF NOT EXISTS users_local_email ON users (lower(email)) WHERE provider = 'local';
+
+CREATE TABLE IF NOT EXISTS hackathon_events (
+  id serial PRIMARY KEY, name text NOT NULL UNIQUE, is_demo boolean NOT NULL DEFAULT false);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id text PRIMARY KEY, slug text NOT NULL UNIQUE, title text NOT NULL, description text NOT NULL,
+  problem text NOT NULL, audience text NOT NULL, features text[] NOT NULL, tech text[] NOT NULL,
+  domain text NOT NULL, event_id int NOT NULL REFERENCES hackathon_events(id), year int NOT NULL,
+  achievement text NOT NULL, team_name text NOT NULL, github_url text, source_url text,
+  is_demo boolean NOT NULL DEFAULT false, published_by text REFERENCES users(id) ON DELETE CASCADE,
+  search tsvector NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS projects_search ON projects USING gin (search);
+CREATE INDEX IF NOT EXISTS projects_filters ON projects (domain, event_id, year, achievement);
+
+CREATE TABLE IF NOT EXISTS project_embeddings (
+  project_id text NOT NULL REFERENCES projects(id) ON DELETE CASCADE, model text NOT NULL,
+  embedding vector(768) NOT NULL, PRIMARY KEY (project_id, model));
+CREATE INDEX IF NOT EXISTS project_embeddings_hnsw ON project_embeddings USING hnsw (embedding vector_cosine_ops);
+
+CREATE TABLE IF NOT EXISTS teams (
+  id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, name text NOT NULL,
+  UNIQUE (id, user_id));
+CREATE TABLE IF NOT EXISTS team_members (
+  id text PRIMARY KEY, team_id text NOT NULL, user_id text NOT NULL,
+  name text NOT NULL, email text NOT NULL, role text NOT NULL,
+  FOREIGN KEY (team_id, user_id) REFERENCES teams (id, user_id) ON DELETE CASCADE);
+
+CREATE TABLE IF NOT EXISTS idea_checks (
+  id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, idea jsonb NOT NULL,
+  mode text NOT NULL, model text NOT NULL, notice text, coach jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (id, user_id));
+CREATE INDEX IF NOT EXISTS idea_checks_user ON idea_checks (user_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS similarity_results (
+  check_id text NOT NULL, user_id text NOT NULL, project_id text NOT NULL, rank int NOT NULL,
+  overall int NOT NULL CHECK (overall BETWEEN 0 AND 100), category text NOT NULL, detail jsonb NOT NULL,
+  PRIMARY KEY (check_id, rank),
+  FOREIGN KEY (check_id, user_id) REFERENCES idea_checks (id, user_id) ON DELETE CASCADE);
+
+CREATE TABLE IF NOT EXISTS saved_ideas (
+  id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE, title text NOT NULL,
+  team_id text NOT NULL, consent_at timestamptz, published_project_id text REFERENCES projects(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id, user_id), FOREIGN KEY (team_id, user_id) REFERENCES teams (id, user_id));
+CREATE INDEX IF NOT EXISTS saved_ideas_user ON saved_ideas (user_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS idea_versions (
+  id text PRIMARY KEY, idea_id text NOT NULL, user_id text NOT NULL, version int NOT NULL,
+  content jsonb NOT NULL, note text NOT NULL, content_hash text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (idea_id, version),
+  FOREIGN KEY (idea_id, user_id) REFERENCES saved_ideas (id, user_id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS uploaded_documents (
+  id text PRIMARY KEY, idea_id text NOT NULL, user_id text NOT NULL, filename text NOT NULL,
+  mime text NOT NULL, size int NOT NULL, sha256 text NOT NULL, bytes bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (idea_id, user_id) REFERENCES saved_ideas (id, user_id) ON DELETE CASCADE);
+CREATE INDEX IF NOT EXISTS documents_idea ON uploaded_documents (idea_id);
+
+-- Row-level security: user requests run as this role, which sees only its own rows.
+DO $$ BEGIN CREATE ROLE hackvault_app NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+GRANT hackvault_app TO CURRENT_USER;
+GRANT USAGE ON SCHEMA public TO hackvault_app;
+GRANT SELECT ON projects, hackathon_events, project_embeddings TO hackvault_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON teams, team_members, idea_checks, similarity_results, saved_ideas, uploaded_documents TO hackvault_app;
+-- Versions are append-only: no UPDATE, and rows disappear only when the whole idea is deleted.
+GRANT SELECT, INSERT ON idea_versions TO hackvault_app;
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY['teams','team_members','idea_checks','similarity_results','saved_ideas','idea_versions','uploaded_documents'] LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS owner_only ON %I', t);
+    EXECUTE format($p$CREATE POLICY owner_only ON %I TO hackvault_app
+      USING (user_id = current_setting('app.user_id', true))
+      WITH CHECK (user_id = current_setting('app.user_id', true))$p$, t);
+  END LOOP;
+END $$;

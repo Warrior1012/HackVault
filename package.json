@@ -1,0 +1,49 @@
+{
+  "name": "hackvault",
+  "version": "1.0.0",
+  "description": "Know what's built. Build what's next.",
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "build": "vite build",
+    "build:preview": "vite build --mode preview",
+    "start": "tsx server/index.ts",
+    "typecheck": "tsc",
+    "import": "tsx scripts/import.ts",
+    "dev:api": "tsx watch server/index.ts",
+    "dev:web": "vite"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-pgvector": "^0.2.0",
+    "@google/genai": "^3.12.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "firebase": "^12.19.0",
+    "firebase-admin": "^14.7.0",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "zod": "^4.6.7",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
