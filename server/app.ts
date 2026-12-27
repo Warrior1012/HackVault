@@ -31,7 +31,10 @@ export function createApp(db: Db) {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
-  app.get('/healthz', (_req, res) => res.status(200).json({ ok: true }));
+  app.get('/healthz', async (_req, res) => {
+    try { await db.q('SELECT 1 AS ok'); res.status(200).json({ ok: true, database: 'ready' }); }
+    catch { res.status(503).json({ ok: false, database: 'unavailable' }); }
+  });
   app.use('/api', apiRouter(db));
   const dist = path.resolve('dist');
   if (existsSync(dist)) {

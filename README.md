@@ -87,7 +87,7 @@ features 15%, audience 5%, technology 5%. Close ≥ 55, Partial ≥ 30. Weights 
 ## Production launch blockers
 The code now includes shared PostgreSQL-backed API rate limits and account-level project-file quotas. The deployed Render services are currently on Free plans, which are prototype/demo infrastructure rather than production infrastructure: free web services spin down after 15 minutes idle, and Free Postgres expires 30 days after creation and has no managed backups. Upgrade the database before its expiry, export and restore-test backups, and use a non-Free backend service before inviting real users.
 
-Before real-user launch, also configure verified email/password authentication and password reset (Firebase supports these flows), add a moderation/review workflow for public submissions, define abuse reporting and account deletion policies, and run a security/privacy review. Do not treat the demo sign-in mode as verified production identity.
+Firebase email verification and password-reset flows are implemented in the app, and the API rejects unverified Firebase identities. They are not active on the current Render deployment: configure `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, and `FIREBASE_APP_ID` before enabling real accounts. The current deployment still reports `auth: demo`, so do not invite real users yet. Add a moderation/review workflow for public submissions, define abuse reporting and account deletion policies, and run a security/privacy review.
 
 ## Layout
 `shared/` matching, coach, demo data · `server/` API, auth, database · `web/` React app · `tests/`

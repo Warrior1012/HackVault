@@ -7,7 +7,7 @@ interface User { id: string; email: string | null; name: string }
 interface AuthState {
   config: AppConfig; user: User | null;
   signIn(mode: 'login' | 'register', email: string, password: string, name: string): Promise<void>;
-  demo(): Promise<void>; google(): Promise<void>; logout(): Promise<void>;
+  demo(): Promise<void>; google(): Promise<void>; resetPassword(email: string): Promise<void>; logout(): Promise<void>;
 }
 const Ctx = createContext<AuthState>(null!);
 export const useAuth = () => useContext(Ctx);
@@ -36,6 +36,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fire = fa.getAuth(initializeApp(cfg.firebase!));
         setTokenSource(async () => (await fire!.currentUser?.getIdToken()) ?? null);
         stop = fa.onAuthStateChanged(fire, async (u) => {
+          if (u && !u.emailVerified) {
+            setUser(null);
+            setReady(true);
+            void fa.signOut(fire!).catch(() => undefined);
+            return;
+          }
           setUser(u ? await request<User>('GET', '/me').catch(() => null) : null);
           setReady(true);
         });
@@ -61,12 +67,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async signIn(mode, email, password, name) {
       if (config.auth === 'firebase') {
         const fa = await import('firebase/auth');
-        const cred = mode === 'register' ? await fa.createUserWithEmailAndPassword(fire!, email, password) : await fa.signInWithEmailAndPassword(fire!, email, password);
-        if (mode === 'register' && name) { await fa.updateProfile(cred.user, { displayName: name }); await cred.user.getIdToken(true); }
+        if (mode === 'register') {
+          const cred = await fa.createUserWithEmailAndPassword(fire!, email, password);
+          if (name) await fa.updateProfile(cred.user, { displayName: name });
+          await fa.sendEmailVerification(cred.user);
+          await fa.signOut(fire!);
+          throw new Error('Verification email sent. Verify your email address, then log in.');
+        }
+        const cred = await fa.signInWithEmailAndPassword(fire!, email, password);
+        if (!cred.user.emailVerified) {
+          await fa.sendEmailVerification(cred.user).catch(() => undefined);
+          await fa.signOut(fire!);
+          throw new Error('Your email is not verified. We sent a new verification link; check your inbox.');
+        }
       } else accept(await request('POST', `/auth/${mode}`, { email, password, name }));
     },
     async demo() { accept(await request('POST', '/auth/demo', {})); },
     async google() { const fa = await import('firebase/auth'); await fa.signInWithPopup(fire!, new fa.GoogleAuthProvider()); },
+    async resetPassword(email) {
+      if (config.auth !== 'firebase') throw new Error('Password reset is available after Firebase Authentication is configured.');
+      const fa = await import('firebase/auth');
+      await fa.sendPasswordResetEmail(fire!, email);
+    },
     async logout() {
       if (fire) await (await import('firebase/auth')).signOut(fire);
       memoryToken = null; store.set(null); setUser(null);

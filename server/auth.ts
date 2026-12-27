@@ -35,6 +35,7 @@ export function authModule(db: Db) {
     try {
       if (config.firebase) {
         const d = await getAuth().verifyIdToken(token);
+        if (!d.email_verified) throw new HttpError(403, 'Verify your email address before using HackVault.');
         const u = { id: `fb_${d.uid}`, email: d.email ?? null, name: (d.name as string) || d.email?.split('@')[0] || 'Builder' };
         await db.q(`INSERT INTO users (id, email, name, provider) VALUES ($1,$2,$3,'firebase') ON CONFLICT (id) DO NOTHING`, [u.id, u.email, u.name]);
         req.user = u;
@@ -44,7 +45,10 @@ export function authModule(db: Db) {
         if (!u) throw new Error('unknown user');
         req.user = u;
       }
-    } catch { throw new HttpError(401, 'Your session has expired. Sign in again.'); }
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(401, 'Your session has expired. Sign in again.');
+    }
     next();
   }
 

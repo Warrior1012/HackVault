@@ -99,16 +99,17 @@ export function Landing() {
 }
 
 export function SignIn() {
-  const { user, config, signIn, demo, google } = useAuth();
+  const { user, config, signIn, demo, google, resetPassword } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [form, setForm] = useState({ email: '', password: '', name: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const from = (useLocation().state as { from?: string })?.from ?? '/app';
   const nav = useNavigate();
   if (user) return <Navigate to={from} replace />;
   const run = async (fn: () => Promise<void>) => {
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setInfo('');
     try { await fn(); nav(from, { replace: true }); }
     catch (e: any) {
       setError(/auth\/(invalid-credential|wrong-password|user-not-found)/.test(e.message) ? 'Email or password is incorrect'
@@ -134,7 +135,12 @@ export function SignIn() {
             {input('password', 'Password', 'password', { required: true, minLength: 8, autoComplete: mode === 'login' ? 'current-password' : 'new-password' })}
             <button className="btn btn-primary w-full" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Sign up'}</button>
           </form>
-          <button className="cursor-pointer text-sm text-electric underline" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>
+          {config.auth === 'firebase' && mode === 'login' && <button type="button" className="cursor-pointer text-sm text-electric underline" disabled={busy} onClick={() => {
+            if (!form.email.trim()) { setError('Enter your email address first.'); return; }
+            setBusy(true); setError(''); setInfo('');
+            void resetPassword(form.email.trim()).then(() => setInfo('Password reset email sent. Check your inbox.')).catch((e: any) => setError(e.message)).finally(() => setBusy(false));
+          }}>Forgot password?</button>}
+          <button className="cursor-pointer text-sm text-electric underline" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); setInfo(''); }}>
             {mode === 'login' ? 'New here? Sign up' : 'Already have an account? Log in'}
           </button>
         </>}
@@ -144,6 +150,7 @@ export function SignIn() {
             <button className={`btn w-full ${isPreview ? 'btn-primary' : 'btn-ghost'}`} disabled={busy} onClick={() => run(demo)}>Try the demo</button>
             {!isPreview && <p className="text-xs text-mist">Demo mode: accounts are stored on this server. Google sign-in appears once Firebase is configured.</p>}
           </>}
+        {info && <p className="rounded-xl border border-sky-400/30 bg-sky-400/10 p-3 text-sm text-sky-200" role="status">{info}</p>}
         {error && <ErrorBox message={error} />}
       </div>
     </div>
