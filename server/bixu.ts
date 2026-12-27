@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto';
+import express, { Router, type RequestHandler } from 'express';
+import { z } from 'zod';
+import type { Db } from './db';
+import { config } from './config';
+import { geminiBixu, geminiExtractIdea, type BixuReply } from './ai';
+import { extractProjectText } from './project-inspector';
+import { HttpError } from './errors';
+
+const MAX_UPLOAD = 5 * 1024 * 1024;
+const messageSchema = z.object({
+  threadId: z.string().uuid().optional(),
+  message: z.string().trim().min(1).max(4000),
+});
+const memorySchema = z.object({
+  consent: z.literal(true),
+  title: z.string().trim().min(2).max(120),
+  summary: z.string().trim().min(20).max(2000),
+});
+
+type ProjectContext = {
+  title: string; event: string; year: number; achievement: string; domain: string;
+  problem: string; features: string[]; tech: string[]; isDemo: boolean; sourceUrl: string | null;
+};
+
+function ruleReply(message: string, projects: ProjectContext[]): BixuReply {
+  const q = message.toLowerCase();
+  let answer: string;
+  let takeaways: string[] = [];
+  let followUps = ['Turn this into a 60-second pitch', 'Create a realistic 24-hour MVP plan', 'Give me judge-style questions'];
+  if (/ppt|presentation|slides|deck/.test(q)) {
+    answer = 'For a hackathon PPT, tell one clear story instead of filling slides with paragraphs. A strong 8-slide flow is:';
+    takeaways = [
+      '1. Title: project name, one-line promise, team and event.',
+      '2. Problem: who faces it, when, and why current options fail. Use one verified data point only if you have its source.',
+      '3. Solution: show the product in one sentence and one simple diagram.',
+      '4. Product demo: 2–3 screenshots or a short live flow. Show the working path, not every screen.',
+      '5. How it works: architecture, data flow and the technologies actually used.',
+      '6. Differentiation: compare alternatives honestly and explain your specific trade-off.',
+      '7. Impact and feasibility: target users, measurable pilot metric, constraints and next milestone.',
+      '8. Team and ask: who built what, what works today, and what you need next.',
+    ];
+  } else if (/winning|winner|idea|ideas|ideathon/.test(q)) {
+    answer = 'I can help you generate competitive directions, but no idea can be guaranteed to win. Start with a specific user and a painful, demonstrable problem. Use these as prompts to validate, not as claims that they are original:';
+    takeaways = [
+      'Pick a narrow user group you can interview quickly.',
+      'Prefer a problem with a visible before/after demo and a measurable outcome.',
+      'Keep the MVP to one complete workflow; avoid adding AI where a deterministic rule is safer.',
+      'Check the index and external sources before claiming novelty.',
+      'Validate access to data, devices, APIs and users before committing to the idea.',
+    ];
+  } else if (/pitch|demo|presentation|judge|questions/.test(q)) {
+    answer = 'Use a short, evidence-led demo: problem → user → working flow → measurable result → limitations. Rehearse the demo on a clean account and prepare a fallback recording.';
+    takeaways = ['Open with the user pain, not the technology stack.', 'Show one end-to-end workflow in under 90 seconds.', 'State what is implemented versus mocked or planned.', 'Prepare answers about data sources, privacy, cost, failure modes and competitors.'];
+  } else if (/roadmap|mvp|build|architecture|tech stack/.test(q)) {
+    answer = 'Scope the MVP around one end-to-end user journey. Build the data contract and failure states before polishing secondary features.';
+    takeaways = ['Define one target user and one measurable job-to-be-done.', 'Ship the smallest working vertical slice first.', 'Use deterministic logic for validation, permissions and scoring.', 'Use AI only for language tasks, with structured output and human confirmation.', 'Add logs, rate limits, privacy controls and a demo fallback.'];
+  } else {
+    answer = 'I can help with hackathon ideation, project validation, MVP planning, PPTs, pitches, demos, judge preparation, UI/UX and product strategy. I do not have enough indexed evidence to make a factual claim about a specific event or winner yet.';
+    takeaways = ['Tell me the event theme, time limit and judging rubric.', 'Share your target user and the problem you want to solve.', 'Tell me what is already working and what is still a mockup.', 'I will separate verified project evidence from general recommendations.'];
+  }
+  const sources = projects.slice(0, 4).map((p) => ({
+    title: p.title,
+    reason: p.isDemo ? 'Fictional bundled example; useful only as a format reference, not as a real winner.' : `Indexed ${p.domain} project record from ${p.event} (${p.year}).`,
+  }));
+  return { answer, takeaways, sources, followUps };
+}
+
+export function bixuRouter(db: Db, auth: RequestHandler) {
+  const r = Router();
+  const upload = express.raw({ type: () => true, limit: MAX_UPLOAD });
+  const throttle = new Map<string, number[]>();
+  const allow = (uid: string) => {
+    const now = Date.now(), recent = (throttle.get(uid) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= 12) throw new HttpError(429, 'Bixu is busy. Please wait a minute.');
+    throttle.set(uid, [...recent, now]);
+  };
+  const cleanExpired = async (uid: string) => db.asUser(uid, async (q) => {
+    await q("DELETE FROM bixu_threads WHERE user_id=$1 AND updated_at < now() - interval '24 hours'", [uid]);
+    await q("DELETE FROM bixu_messages WHERE user_id=$1 AND created_at < now() - interval '24 hours'", [uid]);
+  });
+  r.use(auth);
+
+  r.get('/threads/:id/messages', async (req, res) => {
+    const uid = req.user!.id;
+    await cleanExpired(uid);
+    const rows = await db.asUser(uid, async (q) => q(
+      'SELECT id, role, content, sources, created_at FROM bixu_messages WHERE thread_id=$1 ORDER BY created_at ASC LIMIT 60',
+      [req.params.id]));
+    res.json(rows.map((m) => ({ ...m, createdAt: new Date(m.created_at).toISOString() })));
+  });
+
+  r.delete('/threads/:id', async (req, res) => {
+    const uid = req.user!.id;
+    await db.asUser(uid, async (q) => q('DELETE FROM bixu_threads WHERE id=$1', [req.params.id]));
+    res.json({ ok: true });
+  });
+
+  r.post('/chat', async (req, res) => {
+    const uid = req.user!.id;
+    allow(uid);
+    await cleanExpired(uid);
+    const input = messageSchema.parse(req.body);
+    const threadId = input.threadId ?? randomUUID();
+    const thread = await db.asUser(uid, async (q) => {
+      if (input.threadId) {
+        const [found] = await q('SELECT id FROM bixu_threads WHERE id=$1', [threadId]);
+        if (!found) throw new HttpError(404, 'Bixu conversation not found or expired');
+      } else {
+        await q('INSERT INTO bixu_threads (id,user_id) VALUES ($1,$2)', [threadId, uid]);
+      }
+      const history = await q<{ role: 'user' | 'assistant'; content: string }>(
+        'SELECT role,content FROM bixu_messages WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 12', [threadId]);
+      const memories = await q<{ title: string; summary: string }>(
+        'SELECT title,summary FROM bixu_memories ORDER BY created_at DESC LIMIT 8');
+      return { history: history.reverse(), memories };
+    });
+    const terms = input.message.split(/\s+/).filter((x) => x.length > 2).slice(0, 8).join(' ');
+    const projects = await db.q<ProjectContext>(
+      `SELECT p.title,e.name event,p.year,p.achievement,p.domain,p.problem,p.features,p.tech,p.is_demo "isDemo",p.source_url "sourceUrl"
+       FROM projects p JOIN hackathon_events e ON e.id=p.event_id
+       WHERE p.search @@ websearch_to_tsquery('english',$1)
+          OR p.title ILIKE '%'||$1||'%'
+       ORDER BY p.is_demo ASC,p.year DESC LIMIT 8`, [terms || input.message]);
+    const reply = config.geminiKey
+      ? await geminiBixu({ message: input.message, history: thread.history, projects, memories: thread.memories.map((m) => `${m.title}: ${m.summary}`) })
+      : ruleReply(input.message, projects);
+    const stored = await db.asUser(uid, async (q) => {
+      const userId = randomUUID(), assistantId = randomUUID();
+      await q('INSERT INTO bixu_messages (id,thread_id,user_id,role,content,sources) VALUES ($1,$2,$3,$4,$5,$6)',
+        [userId, threadId, uid, 'user', input.message, JSON.stringify([])]);
+      await q('INSERT INTO bixu_messages (id,thread_id,user_id,role,content,sources) VALUES ($1,$2,$3,$4,$5,$6)',
+        [assistantId, threadId, uid, 'assistant', reply.answer, JSON.stringify(reply.sources)]);
+      await q('UPDATE bixu_threads SET updated_at=now() WHERE id=$1', [threadId]);
+      return { userId, assistantId };
+    });
+    res.json({ threadId, ...reply, mode: config.geminiKey ? 'gemini' : 'rules',
+      model: config.geminiKey ? config.textModel : 'built-in rules', messageIds: stored });
+  });
+
+  r.get('/memory', async (req, res) => {
+    const rows = await db.asUser(req.user!.id, (q) =>
+      q('SELECT id,title,summary,created_at FROM bixu_memories ORDER BY created_at DESC'));
+    res.json(rows.map((m) => ({ ...m, createdAt: new Date(m.created_at).toISOString() })));
+  });
+
+  r.post('/memory', async (req, res) => {
+    const uid = req.user!.id, m = memorySchema.parse(req.body);
+    const [row] = await db.asUser(uid, (q) => q(
+      'INSERT INTO bixu_memories (id,user_id,title,summary,consent_at) VALUES ($1,$2,$3,$4,now()) RETURNING id,title,summary,created_at',
+      [randomUUID(), uid, m.title, m.summary]));
+    res.status(201).json({ ...row, createdAt: new Date(row.created_at).toISOString() });
+  });
+
+  r.delete('/memory/:id', async (req, res) => {
+    await db.asUser(req.user!.id, (q) => q('DELETE FROM bixu_memories WHERE id=$1', [req.params.id]));
+    res.json({ ok: true });
+  });
+
+  r.post('/inspect', upload, async (req, res) => {
+    if (!config.geminiKey) throw new HttpError(503, 'Automatic project extraction needs GEMINI_API_KEY. Bixu chat still works in rules mode.');
+    const filename = z.string().trim().min(1).max(200).parse(req.query.filename);
+    const bytes = req.body as Buffer;
+    if (!Buffer.isBuffer(bytes)) throw new HttpError(400, 'Upload a ZIP or text file');
+    const source = extractProjectText(filename, bytes);
+    const extracted = await geminiExtractIdea(source);
+    res.json({ ...extracted, mode: 'gemini', notice: 'Fields are only prefilled when Gemini supplied a quote found verbatim in your uploaded files. Review and edit every field before analysis. The upload is processed in memory and is not saved.' });
+  });
+
+  return r;
+}
