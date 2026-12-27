@@ -10,7 +10,7 @@ type Profile = {
 type Teammate = Omit<Profile,'email'|'lookingForTeam'|'discoverable'>;
 type TeamRequest = {
   id: string; fromUserId: string; toUserId: string; message: string; eventName: string; status: string;
-  createdAt: string; otherName: string; otherHandle: string; otherAvatar: string;
+  createdAt: string; direction: 'incoming' | 'outgoing'; otherName: string; otherHandle: string; otherAvatar: string;
 };
 type Chat = { id: string; peerId: string; peerName: string; peerHandle: string; peerAvatar: string; lastMessage: string | null; lastMessageAt: string | null };
 type ChatMessage = { id: string; senderId: string; body: string; createdAt: string };
@@ -65,7 +65,7 @@ export function TeamFinder() {
         </article>)}</div>}
       <section className="mt-8"><h2 className="mb-3 font-semibold">Team requests</h2>{reqError?<ErrorBox message={reqError} retry={reqReload}/>:!requests?.length?<Empty title="No team requests yet"/>:
         <div className="panel divide-y divide-line">{requests.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div className="min-w-0"><p className="text-sm font-semibold">{r.otherName} <span className="text-xs text-mist">@{r.otherHandle}</span></p><p className="mt-1 text-sm text-mist">{r.message}</p><p className="mt-1 text-xs text-mist">{r.eventName||'No event selected'} · {r.status}</p></div>
-          {r.status==='pending'&&<div className="flex gap-2">{r.toUserId===r.fromUserId?null:r.toUserId!==undefined&&<><button className="btn btn-primary" disabled={busy===r.id} onClick={()=>void respond(r.id,'accept')}>Accept</button><button className="btn btn-ghost" disabled={busy===r.id} onClick={()=>void respond(r.id,'decline')}>Decline</button></>}</div>}
+          {r.status==='pending'&&<div className="flex gap-2">{r.direction==='incoming'?<><button className="btn btn-primary" disabled={busy===r.id} onClick={()=>void respond(r.id,'accept')}>Accept</button><button className="btn btn-ghost" disabled={busy===r.id} onClick={()=>void respond(r.id,'decline')}>Decline</button></>:<span className="chip">Awaiting response</span>}</div>}
           {r.status==='accepted'&&<span className="chip !text-emerald-300">Connected</span>}
         </div>)}</div>}
       </section>
