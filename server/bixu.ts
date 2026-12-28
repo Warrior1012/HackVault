@@ -3,7 +3,7 @@ import express, { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { Db } from './db';
 import { config } from './config';
-import { geminiBixu, geminiExtractIdea, type BixuReply } from './ai';
+import { geminiBixu, geminiExtractIdea, groqBixu, type BixuReply } from './ai';
 import { extractProjectText } from './project-inspector';
 import { HttpError } from './errors';
 import { rateLimit } from './rate-limit';
@@ -141,19 +141,49 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
        WHERE p.search @@ websearch_to_tsquery('english',$1)
           OR p.title ILIKE '%'||$1||'%'
        ORDER BY p.is_demo ASC,p.year DESC LIMIT 8`, [terms || input.message]);
-    let mode: 'gemini' | 'rules' = config.geminiKey ? 'gemini' : 'rules';
+    const bixuInput = { message: input.message, history: thread.history, projects, memories: thread.memories.map((m) => `${m.title}: ${m.summary}`) };
+    let mode: 'gemini' | 'groq' | 'rules' = 'rules';
+    let model = 'built-in rules';
     let notice: string | undefined;
     let reply: BixuReply;
     if (config.geminiKey) {
       try {
-        reply = await geminiBixu({ message: input.message, history: thread.history, projects, memories: thread.memories.map((m) => `${m.title}: ${m.summary}`) });
-      } catch (e) {
-        console.error('Bixu Gemini request failed:', (e as Error).message);
-        reply = ruleReply(input.message, projects);
-        mode = 'rules';
-        notice = 'Gemini is unavailable right now. This answer uses built-in guidance and retrieved records instead.';
+        const generated = await geminiBixu(bixuInput);
+        reply = generated.reply;
+        mode = 'gemini';
+        model = generated.model;
+      } catch (geminiError) {
+        console.error('Bixu Gemini models failed:', (geminiError as Error).message);
+        if (config.groqKey) {
+          try {
+            reply = await groqBixu(bixuInput);
+            mode = 'groq';
+            model = config.groqModel;
+            notice = 'Gemini models are temporarily unavailable. This reply was generated using the Groq backup model.';
+          } catch (groqError) {
+            console.error('Bixu Groq fallback failed:', (groqError as Error).message);
+            reply = ruleReply(input.message, projects);
+            notice = 'Gemini and Groq are unavailable right now. This answer uses built-in guidance and retrieved records instead.';
+          }
+        } else {
+          reply = ruleReply(input.message, projects);
+          notice = 'Gemini is unavailable right now. Add GROQ_API_KEY in the backend environment to enable an independent AI backup. This answer uses built-in guidance and retrieved records instead.';
+        }
       }
-    } else reply = ruleReply(input.message, projects);
+    } else if (config.groqKey) {
+      try {
+        reply = await groqBixu(bixuInput);
+        mode = 'groq';
+        model = config.groqModel;
+      } catch (groqError) {
+        console.error('Bixu Groq fallback failed:', (groqError as Error).message);
+        reply = ruleReply(input.message, projects);
+        notice = 'Groq is unavailable right now. This answer uses built-in guidance and retrieved records instead.';
+      }
+    } else {
+      reply = ruleReply(input.message, projects);
+      notice = 'No AI provider is configured. This answer uses built-in guidance and retrieved records instead.';
+    }
     const stored = await db.asUser(uid, async (q) => {
       const userId = randomUUID(), assistantId = randomUUID();
       await q('INSERT INTO bixu_messages (id,thread_id,user_id,role,content,sources) VALUES ($1,$2,$3,$4,$5,$6)',
@@ -164,7 +194,7 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
       return { userId, assistantId };
     });
     res.json({ threadId, ...reply, mode, notice,
-      model: mode === 'gemini' ? config.textModel : 'built-in rules', messageIds: stored });
+      model, messageIds: stored });
   });
 
   r.get('/memory', async (req, res) => {

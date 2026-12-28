@@ -13,6 +13,10 @@ export const config = {
   geminiBaseUrl: env.GEMINI_BASE_URL || undefined, // only for tests or a proxy
   embedModel: env.GEMINI_EMBED_MODEL || 'gemini-embedding-2',
   textModel: env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash',
+  geminiFallbackTextModel: env.GEMINI_FALLBACK_TEXT_MODEL || 'gemini-3.5-flash',
+  groqKey: env.GROQ_API_KEY || '',
+  groqModel: env.GROQ_BIXU_MODEL || 'openai/gpt-oss-120b',
+  groqBaseUrl: env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
   firebase: env.FIREBASE_PROJECT_ID && env.FIREBASE_API_KEY
     ? { projectId: env.FIREBASE_PROJECT_ID, apiKey: env.FIREBASE_API_KEY,
         authDomain: env.FIREBASE_AUTH_DOMAIN || `${env.FIREBASE_PROJECT_ID}.firebaseapp.com`, appId: env.FIREBASE_APP_ID }
