@@ -111,7 +111,7 @@ export async function geminiBixu(input: BixuInput): Promise<{ reply: BixuReply; 
   throw new Error('All configured Gemini models failed. ' + failures.join(' | '));
 }
 
-export type BixuCompatibleProvider = 'groq' | 'nvidia' | 'openrouter' | 'mistral';
+export type BixuCompatibleProvider = 'groq' | 'openrouter';
 
 type CompatibleProviderConfig = {
   key: string;
@@ -123,12 +123,8 @@ function compatibleProviderConfig(provider: BixuCompatibleProvider): CompatibleP
   switch (provider) {
     case 'groq':
       return { key: config.groqKey, baseUrl: config.groqBaseUrl, model: config.groqModel };
-    case 'nvidia':
-      return { key: config.nvidiaKey, baseUrl: config.nvidiaBaseUrl, model: config.nvidiaModel };
     case 'openrouter':
       return { key: config.openRouterKey, baseUrl: config.openRouterBaseUrl, model: config.openRouterModel };
-    case 'mistral':
-      return { key: config.mistralKey, baseUrl: config.mistralBaseUrl, model: config.mistralModel };
   }
 }
 
@@ -160,7 +156,6 @@ export async function compatibleBixu(
       ],
       response_format: { type: 'json_object' },
       max_tokens: 2000,
-      ...(provider === 'nvidia' ? { temperature: 1, top_p: 0.95 } : {}),
     }),
   });
   if (!response.ok) {
