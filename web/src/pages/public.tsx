@@ -9,9 +9,9 @@ import { localEmbed } from '../../../shared/text';
 import { EXAMPLE } from './example';
 
 export const Logo = ({ mark = false }: { mark?: boolean }) => (
-  <Link to="/" className="flex items-center gap-3.5 font-display text-lg font-bold text-white">
-    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sky-500 font-mono text-xs text-ink">HV</span>
-    <span className={mark ? 'nav-label' : ''}>HackVault</span>
+  <Link to="/" className="brand-lockup">
+    <span className="brand-mark" aria-hidden="true"><span>H</span><span>V</span></span>
+    <span className={mark ? 'nav-label' : ''}>Hack<span className="brand-word-accent">Vault</span></span>
   </Link>
 );
 
@@ -20,8 +20,12 @@ function LiveExample() {
   const matches = useMemo(() => rankMatches(EXAMPLE, localEmbed(ideaText(EXAMPLE)),
     SEED.map((project) => ({ project, vec: localEmbed(projectText(project)) })), 'local', corpusIdf(SEED), 3), []);
   return (
-    <div className="panel p-6">
-      <p className="text-xs text-mist">Example idea, scored on demo records</p>
+    <div className="panel live-example-card p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="eyebrow">Live matching preview</p>
+        <span className="chip !border-amber-400/30 !text-amber-200">DEMO RECORDS</span>
+      </div>
+      <p className="text-xs text-mist">Example idea, scored against the bundled sample index</p>
       <h3 className="mt-1 mb-3 text-xl">“{EXAMPLE.title}”</h3>
       <Spectrum matches={matches} />
       <ol className="mt-4 space-y-2">
@@ -37,7 +41,13 @@ function LiveExample() {
 }
 
 const Section = ({ id, title, children }: { id: string; title: string; children: React.ReactNode }) => (
-  <section id={id} className="border-t border-line py-10"><h2 className="mb-6 text-xl">{title}</h2>{children}</section>
+  <section id={id} className="landing-section scroll-mt-24">
+    <div className="landing-section-heading">
+      <p className="section-index">HackVault / {id}</p>
+      <h2>{title}</h2>
+    </div>
+    {children}
+  </section>
 );
 const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
 
@@ -45,54 +55,146 @@ export function Landing() {
   const { user } = useAuth();
   const cta = user ? '/app/check' : '/signin';
   return (
-    <div className="mx-auto max-w-6xl px-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 py-5">
+    <div className="landing-page mx-auto w-full max-w-[1480px] px-4 sm:px-6 lg:px-10">
+      <header className="landing-nav">
         <Logo />
-        <nav className="flex flex-wrap items-center gap-4 text-sm text-mist">
-          {[['how', 'How it works'], ['features', 'Features'], ['benefits', 'Who it helps']].map(([id, l]) => <button key={id} className="cursor-pointer hover:text-snow" onClick={() => jump(id)}>{l}</button>)}
-          <Link className="btn btn-ghost" to={user ? '/app' : '/signin'}>{user ? 'Dashboard' : 'Log in'}</Link>
+        <nav className="landing-nav-links" aria-label="Main navigation">
+          <button onClick={() => jump('how')}>How it works</button>
+          <button onClick={() => jump('features')}>Features</button>
+          <button onClick={() => jump('benefits')}>Who it helps</button>
+          <Link className="btn btn-ghost" to={user ? '/app' : '/signin'}>{user ? 'Open dashboard' : 'Log in'}</Link>
         </nav>
       </header>
-
-      <section className="grid items-center gap-10 py-10 lg:grid-cols-2 lg:py-16">
-        <div className="rise">
-          <h1 className="text-4xl leading-tight sm:text-5xl">Ideas deserve a history.</h1>
-          <p className="mt-5 max-w-md text-lg text-mist">Discover what's already been built. Understand where your idea overlaps. Find what makes it different.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link className="btn btn-primary" to={cta} state={{ from: '/app/check' }}>Check your idea</Link>
-            <button className="btn btn-ghost" onClick={() => jump('how')}>See how it works</button>
+      <main>
+        <section className="landing-hero">
+          <div className="hero-copy rise">
+            <p className="eyebrow hero-kicker"><span className="live-dot" /> THE BUILD INTELLIGENCE NETWORK</p>
+            <h1 className="hero-title">Build what’s next.<span className="hero-gradient">Not what’s already built.</span></h1>
+            <p className="hero-lead">Before you spend weeks building an idea, see what’s already out there. Compare your concept with indexed hackathon projects, inspect the evidence and find a sharper direction.</p>
+            <div className="hero-actions">
+              <Link className="btn btn-primary !px-5 !py-3" to={cta} state={{ from: '/app/check' }}>Check your idea <span aria-hidden="true">↗</span></Link>
+              <Link className="btn btn-ghost !px-5 !py-3" to={user ? '/app/archive' : '/signin'}>Explore HackVault</Link>
+            </div>
+            <div className="hero-points">
+              <span><i className="point-dot point-dot--cyan" /> Evidence-led matching</span>
+              <span><i className="point-dot point-dot--green" /> Private by default</span>
+              <span><i className="point-dot point-dot--gold" /> Source-linked projects</span>
+            </div>
           </div>
+          <div className="hero-art" aria-hidden="true">
+            <div className="hero-orbit" /><div className="hero-orbit hero-orbit--inner" />
+            <div className="hero-globe">
+              <svg viewBox="0 0 440 440" role="presentation">
+                <defs>
+                  <clipPath id="hero-globe-clip"><circle cx="220" cy="220" r="162" /></clipPath>
+                  <radialGradient id="hero-ocean" cx="34%" cy="25%" r="78%">
+                    <stop offset="0%" stopColor="#164d83" /><stop offset="48%" stopColor="#0b3970" /><stop offset="100%" stopColor="#071a39" />
+                  </radialGradient>
+                  <radialGradient id="hero-globe-shine" cx="28%" cy="19%" r="77%">
+                    <stop offset="0%" stopColor="#ffffff" stopOpacity=".23" /><stop offset="52%" stopColor="#58d8f0" stopOpacity=".035" /><stop offset="100%" stopColor="#020713" stopOpacity=".58" />
+                  </radialGradient>
+                  <linearGradient id="hero-land" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#b0e58a" /><stop offset="55%" stopColor="#5eaa61" /><stop offset="100%" stopColor="#2e775c" />
+                  </linearGradient>
+                  <filter id="hero-glow"><feGaussianBlur stdDeviation="10" /></filter>
+                </defs>
+                <circle cx="220" cy="220" r="177" fill="#26b9d2" opacity=".09" filter="url(#hero-glow)" />
+                <circle cx="220" cy="220" r="162" fill="url(#hero-ocean)" stroke="#54d7e8" strokeOpacity=".52" strokeWidth="1.5" />
+                <g clipPath="url(#hero-globe-clip)">
+                  <path d="M77 127 L102 100 126 91 151 103 168 92 188 104 197 125 182 138 181 157 157 163 149 184 127 188 114 211 96 201 87 178 70 159Z" fill="url(#hero-land)" stroke="#a5e3a0" strokeOpacity=".42" strokeWidth="1.2" />
+                  <path d="M184 73 L213 58 244 67 263 82 282 82 296 99 323 103 344 126 326 142 302 139 294 157 269 158 255 178 234 171 218 153 198 147 190 126 171 116Z" fill="url(#hero-land)" stroke="#a5e3a0" strokeOpacity=".42" strokeWidth="1.2" />
+                  <path d="M211 166 L234 165 252 184 258 209 246 233 238 258 218 280 207 306 188 291 181 265 168 239 173 214 184 190Z" fill="url(#hero-land)" stroke="#a5e3a0" strokeOpacity=".42" strokeWidth="1.2" />
+                  <path d="M286 253 L316 241 348 248 369 269 355 290 327 299 309 321 281 317 263 295Z" fill="url(#hero-land)" stroke="#a5e3a0" strokeOpacity=".42" strokeWidth="1.2" />
+                  <path d="M71 253 L99 244 118 264 111 288 89 302 70 283Z" fill="#397f62" stroke="#a5e3a0" strokeOpacity=".28" />
+                  <path d="M323 172 L344 167 358 181 348 201 329 197Z" fill="#78bd70" stroke="#a5e3a0" strokeOpacity=".28" />
+                  <g fill="none" stroke="#87d8e8" strokeOpacity=".28" strokeWidth="1.4">
+                    <ellipse cx="220" cy="220" rx="160" ry="61" /><ellipse cx="220" cy="220" rx="160" ry="112" />
+                    <path d="M220 57 C145 130 145 310 220 383" /><path d="M220 57 C295 130 295 310 220 383" /><path d="M61 220 H379" />
+                  </g>
+                  <circle cx="220" cy="220" r="162" fill="url(#hero-globe-shine)" />
+                </g>
+                <circle cx="220" cy="220" r="162" fill="none" stroke="#89ecf2" strokeOpacity=".32" />
+              </svg>
+              <span className="absolute left-[54%] top-[35%] size-3 rounded-full border-2 border-cyan-100 bg-cyan-400 shadow-[0_0_0_7px_rgba(34,211,238,.17),0_0_28px_rgba(34,211,238,.95)]" />
+              <span className="absolute left-[39%] top-[49%] size-3 rounded-full border-2 border-rose-100 bg-rose-400 shadow-[0_0_0_7px_rgba(251,113,133,.16),0_0_28px_rgba(251,113,133,.9)]" />
+              <span className="absolute left-[64%] top-[57%] size-3 rounded-full border-2 border-emerald-100 bg-emerald-400 shadow-[0_0_0_7px_rgba(52,211,153,.16),0_0_28px_rgba(52,211,153,.9)]" />
+            </div>
+            <div className="hero-float-card hero-float-card--top">
+              <p className="hero-float-label">IDEA MATCHING SIGNAL</p>
+              <div className="hero-float-main"><span className="point-dot point-dot--cyan" /> Similar work, made visible</div>
+              <p className="hero-float-sub">Compare concepts with indexed builds</p>
+              <div className="hero-float-bars"><span /><span /><span /><span /></div>
+            </div>
+            <div className="hero-float-card hero-float-card--bottom">
+              <p className="hero-float-label">YOUR IDEAS STAY YOURS</p>
+              <div className="hero-float-main"><span className="point-dot point-dot--green" /> Private until you publish</div>
+              <p className="hero-float-sub">Inspect sources. Keep control.</p>
+            </div>
+            <p className="hero-art-caption">DISCOVER · COMPARE · BUILD</p>
+          </div>
+        </section>
+
+        <div className="landing-valuebar">
+          <article><p className="value-kicker">01 / DISCOVER</p><h3>See what’s already been built</h3><p>Explore sourced projects from past hackathons.</p></article>
+          <article><p className="value-kicker">02 / UNDERSTAND</p><h3>Read the overlap, not just a score</h3><p>Trace similarity back to evidence and sources.</p></article>
+          <article><p className="value-kicker">03 / IMPROVE</p><h3>Turn insight into your next move</h3><p>Refine your idea with practical suggestions.</p></article>
         </div>
-        <LiveExample />
-      </section>
 
-      <Section id="how" title="How it works">
-        <ol className="grid gap-4 md:grid-cols-4">
-          {[['Describe your idea', 'Problem, audience, solution, features and stack.'], ['Compare', 'Vector and keyword search pull the five most relevant indexed projects.'], ['Read the evidence', 'See overlaps and differences field by field, with sources.'], ['Sharpen and record', 'Get gap suggestions, then save timestamped versions privately.']].map(([t, d], i) => (
-            <li key={t} className="panel p-5"><span className="text-sm text-mist">Step {i + 1}</span><h3 className="mt-2 text-lg">{t}</h3><p className="mt-1 text-sm text-mist">{d}</p></li>
-          ))}
-        </ol>
-      </Section>
+        <Section id="how" title="A clearer path from idea to execution">
+          <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['Describe your idea', 'Set out the problem, audience, solution, features and technology stack.'],
+              ['Compare it with prior work', 'Search uses semantic and keyword signals to surface relevant indexed projects.'],
+              ['Inspect the evidence', 'See where projects overlap and differ, with source links to investigate.'],
+              ['Sharpen your direction', 'Use practical gap suggestions, then save dated versions in your private vault.'],
+            ].map(([title, description], index) => (
+              <li key={title} className="panel step-card">
+                <div className="step-top"><span className="step-number">0{index + 1}</span><span className="step-line" /></div>
+                <h3>{title}</h3><p>{description}</p>
+              </li>
+            ))}
+          </ol>
+        </Section>
 
-      <Section id="features" title="Features">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[['Bixu AI companion', 'Shape ideas, inspect project briefs, plan an MVP and practise your hackathon pitch with Bixu.'], ['Originality report', 'A transparent score broken into six measurable parts.'], ['Gap Coach', 'Differentiators, missing features and audiences, tied to the retrieved records.'], ['Winner archive', 'Search and filter projects by domain, event, year and achievement.'], ['Private Idea Vault', 'Version history, team list and SHA-256 file integrity checks.'], ['Judge view', 'Side-by-side evidence for human reviewers, with no automatic verdicts.'], ['Private by default', 'Your ideas join the public index only if you publish them.']].map(([t, d]) => (
-            <article key={t} className="panel p-5">{t === 'Bixu AI companion' && <div className="mb-3"><BixuAvatar small /></div>}<h3 className="text-lg">{t}</h3><p className="mt-2 text-sm text-mist">{d}</p></article>
-          ))}
-        </div>
-      </Section>
+        <Section id="features" title="Everything you need around the build">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              ['01', 'Bixu AI companion', 'Shape ideas, inspect project briefs, plan an MVP and practise your hackathon pitch with Bixu.', ''],
+              ['02', 'Originality report', 'A transparent score broken into six measurable parts, with the matched evidence visible.', 'feature-icon--green'],
+              ['03', 'Gap Coach', 'Find differentiators, missing features and underserved audiences tied to retrieved records.', 'feature-icon--violet'],
+              ['04', 'Winner archive', 'Search and filter projects by domain, event, year, achievement and location.', 'feature-icon--gold'],
+              ['05', 'Private Idea Vault', 'Keep version history, manage team details and check file integrity.', 'feature-icon--cyan'],
+              ['06', 'Judge view', 'Review related work side by side. Evidence supports human judgement, never replaces it.', 'feature-icon--rose'],
+            ].map(([number, title, description, color]) => (
+              <article key={title} className="panel feature-card">
+                <div className={'feature-icon ' + color}>{number}</div><h3>{title}</h3><p>{description}</p>
+              </article>
+            ))}
+          </div>
+        </Section>
 
-      <Section id="benefits" title="Who it helps">
-        <div className="grid gap-4 md:grid-cols-3">
-          {[['Participants', ['Spot crowded ideas early', 'Find a sharper angle', 'Keep a dated record of your work']], ['Judges', ['Search related work quickly', 'Compare submissions with evidence', 'Stay in charge of the decision']], ['Organizers', ['Keep past projects discoverable', 'Import your gallery with source links', 'Encourage building on prior work openly']]].map(([who, items]) => (
-            <article key={who as string} className="panel p-6"><h3 className="text-xl">{who}</h3><ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-mist">{(items as string[]).map((x) => <li key={x}>{x}</li>)}</ul></article>
-          ))}
-        </div>
-      </Section>
+        <Section id="benefits" title="One workspace. Three perspectives.">
+          <div className="grid gap-4 md:grid-cols-3">
+            {[
+              ['For builders', ['Spot crowded ideas early', 'Find a more focused angle', 'Keep a dated record of your work']],
+              ['For judges', ['Find related projects quickly', 'Compare submissions with evidence', 'Stay in control of every decision']],
+              ['For organisers', ['Keep past projects discoverable', 'Import galleries with source links', 'Help future teams build on prior work']],
+            ].map(([who, items]) => (
+              <article key={who as string} className="panel benefit-card">
+                <h3>{who as string}</h3><ul>{(items as string[]).map((item) => <li key={item}>{item}</li>)}</ul>
+              </article>
+            ))}
+          </div>
+        </Section>
 
-      <footer className="flex flex-wrap justify-between gap-3 border-t border-line py-8 text-sm text-mist">
-        <span>HackVault · Know What's Built. Build What's Next.</span>
-        <span className="flex flex-wrap gap-x-4"><Link className="hover:text-snow" to="/terms">Terms</Link><Link className="hover:text-snow" to="/privacy">Privacy</Link><span>The bundled projects are fictional demo records.</span></span>
+        <section className="landing-cta">
+          <div><p className="eyebrow">YOUR NEXT BUILD STARTS HERE</p><h2>Build with context. Not guesswork.</h2><p>Check the idea, inspect the evidence and decide what makes your project worth building.</p></div>
+          <Link className="btn btn-primary !px-5 !py-3" to={cta} state={{ from: '/app/check' }}>Start checking <span aria-hidden="true">↗</span></Link>
+        </section>
+      </main>
+      <footer className="landing-footer">
+        <span>HackVault · Know What’s Built. Build What’s Next.</span>
+        <div className="flex flex-wrap gap-x-4 gap-y-2"><Link to="/terms">Terms</Link><Link to="/privacy">Privacy</Link><span>The bundled projects are fictional demo records.</span></div>
       </footer>
     </div>
   );
