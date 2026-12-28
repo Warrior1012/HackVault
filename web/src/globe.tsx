@@ -155,9 +155,9 @@ export function Globe({ pins, mode = 'full', region = 'global', focus = null, on
     const tex = earthTextures();
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(full ? 40 : 42, 1, 0.1, 120);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: !full });
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
-    renderer.setClearColor(0x030508, 1);
+    renderer.setClearColor(0x030508, full ? 1 : 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     el.appendChild(renderer.domElement);
     renderer.domElement.setAttribute('aria-label', label);
