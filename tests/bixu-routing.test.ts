@@ -21,5 +21,13 @@ test('task routes choose specialist models and NVIDIA stays demo-only',()=>{
   assert.deepEqual(routeForBixuTask('long_document')[0],{provider:'gemini',model:'gemini-3.5-flash-lite'});
   assert.deepEqual(routeForBixuTask('pdf_content')[0],{provider:'groq',model:'openai/gpt-oss-120b'});
   assert.equal(routeForBixuTask('deep_reasoning').some(x=>x.provider==='nvidia'),false);
-  assert.deepEqual(routeForBixuTask('deep_reasoning',true)[0],{provider:'nvidia',model:'nvidia/nemotron-3.5-super-vl-120b-a12b'});
+  const deepWithNvidia = routeForBixuTask('deep_reasoning',true);
+  assert.deepEqual(deepWithNvidia[0],{provider:'groq',model:'openai/gpt-oss-120b'});
+  assert.deepEqual(deepWithNvidia[1],{provider:'nvidia',model:'nvidia/nemotron-3.5-super-vl-120b-a12b'});
+
+  const docsWithNvidia = routeForBixuTask('long_document',true);
+  assert.deepEqual(docsWithNvidia[0],{provider:'nvidia',model:'nvidia/nemotron-3.5-super-vl-120b-a12b'});
+  assert.deepEqual(docsWithNvidia[1],{provider:'gemini',model:'gemini-3.5-flash-lite'});
+  assert.equal(routeForBixuTask('casual_chat',true).some(x=>x.provider==='nvidia'),false);
+  assert.equal(routeForBixuTask('design_ux',true).some(x=>x.provider==='nvidia'),false);
 });
