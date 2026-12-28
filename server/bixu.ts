@@ -143,12 +143,10 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
        ORDER BY p.is_demo ASC,p.year DESC LIMIT 8`, [terms || input.message]);
     const bixuInput = { message: input.message, history: thread.history, projects, memories: thread.memories.map((m) => `${m.title}: ${m.summary}`) };
     type Provider = 'gemini' | BixuCompatibleProvider;
-    const modeOrder: Provider[] = ['gemini', 'groq', 'mistral', 'nvidia', 'openrouter'];
+    const modeOrder: Provider[] = ['gemini', 'groq', 'openrouter'];
     const keyPresent: Record<Provider, boolean> = {
       gemini: Boolean(config.geminiKey),
       groq: Boolean(config.groqKey),
-      mistral: Boolean(config.mistralKey),
-      nvidia: Boolean(config.nvidiaKey),
       openrouter: Boolean(config.openRouterKey),
     };
     const configuredOrder = config.bixuProviderOrder.filter(
@@ -156,7 +154,7 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
     );
     const orderedProviders = [...new Set(configuredOrder.length ? configuredOrder : modeOrder)]
       .filter((provider) => keyPresent[provider]);
-    let mode: 'gemini' | 'groq' | 'mistral' | 'nvidia' | 'openrouter' | 'rules' = 'rules';
+    let mode: 'gemini' | 'groq' | 'openrouter' | 'rules' = 'rules';
     let model = 'built-in rules';
     let notice: string | undefined;
     let reply: BixuReply | undefined;
@@ -169,10 +167,7 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
           model = generated.model;
         } else {
           reply = await compatibleBixu(bixuInput, provider);
-          model = provider === 'groq' ? config.groqModel
-            : provider === 'mistral' ? config.mistralModel
-            : provider === 'nvidia' ? config.nvidiaModel
-            : config.openRouterModel;
+          model = provider === 'groq' ? config.groqModel : config.openRouterModel;
         }
         mode = provider;
         break;
