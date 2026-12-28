@@ -39,3 +39,9 @@ export async function download(id: string, filename: string) {
   Object.assign(document.createElement('a'), { href: url, download: filename }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+export async function downloadPath(path: string, filename: string) {
+  const url = URL.createObjectURL(await (await send('GET', path)).blob());
+  Object.assign(document.createElement('a'), { href: url, download: filename }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

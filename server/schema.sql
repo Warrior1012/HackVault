@@ -126,17 +126,39 @@ CREATE TABLE IF NOT EXISTS bixu_memories (
 );
 CREATE INDEX IF NOT EXISTS bixu_memories_user ON bixu_memories (user_id,created_at DESC);
 
+-- Bixu long-term preferences and private presentation/document workspace.
+CREATE TABLE IF NOT EXISTS bixu_preferences (
+  user_id text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  auto_memory_enabled boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS bixu_documents (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  parent_id text REFERENCES bixu_documents(id) ON DELETE CASCADE,
+  filename text NOT NULL,
+  mime text NOT NULL,
+  size integer NOT NULL CHECK (size >= 0 AND size <= 8388608),
+  sha256 text NOT NULL,
+  bytes bytea NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('source','artifact')),
+  extracted_text text NOT NULL DEFAULT '',
+  analysis jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bixu_documents_user ON bixu_documents (user_id,created_at DESC);
+CREATE INDEX IF NOT EXISTS bixu_documents_parent ON bixu_documents (parent_id);
 
 -- Row-level security: user requests run as this role, which sees only its own rows.
 DO $$ BEGIN CREATE ROLE hackvault_app NOLOGIN; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 GRANT hackvault_app TO CURRENT_USER;
 GRANT USAGE ON SCHEMA public TO hackvault_app;
 GRANT SELECT ON projects, hackathon_events, project_embeddings TO hackvault_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON teams, team_members, idea_checks, similarity_results, saved_ideas, uploaded_documents, bixu_threads, bixu_messages, bixu_memories TO hackvault_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON teams, team_members, idea_checks, similarity_results, saved_ideas, uploaded_documents, bixu_threads, bixu_messages, bixu_memories, bixu_preferences, bixu_documents TO hackvault_app;
 -- Versions are append-only: no UPDATE, and rows disappear only when the whole idea is deleted.
 GRANT SELECT, INSERT ON idea_versions TO hackvault_app;
 DO $$ DECLARE t text; BEGIN
-  FOREACH t IN ARRAY ARRAY['teams','team_members','idea_checks','similarity_results','saved_ideas','idea_versions','uploaded_documents','bixu_threads','bixu_messages','bixu_memories'] LOOP
+  FOREACH t IN ARRAY ARRAY['teams','team_members','idea_checks','similarity_results','saved_ideas','idea_versions','uploaded_documents','bixu_threads','bixu_messages','bixu_memories','bixu_preferences','bixu_documents'] LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS owner_only ON %I', t);
