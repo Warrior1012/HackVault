@@ -33,6 +33,15 @@ export function BixuPresentationStudio() {
   const [duration,setDuration] = useState(180);
   const [recording,setRecording] = useState(false);
   const [practice,setPractice] = useState<Practice|null>(null);
+  const [deckTitle,setDeckTitle] = useState('');
+  const [deckBrief,setDeckBrief] = useState('');
+  const [deckAudience,setDeckAudience] = useState('Hackathon judges');
+  const [deckSlides,setDeckSlides] = useState(8);
+  const [deckMinutes,setDeckMinutes] = useState(5);
+  const [deckStyle,setDeckStyle] = useState<'modern'|'minimal'|'corporate'|'bold'>('modern');
+  const [deckConsent,setDeckConsent] = useState(false);
+  const [deckBusy,setDeckBusy] = useState(false);
+  const [deckResult,setDeckResult] = useState('');
   const recognition = useRef<Recognition|null>(null);
   const startedAt = useRef(0);
 
@@ -60,6 +69,28 @@ export function BixuPresentationStudio() {
     } catch(e:any) { setError(e.message || 'Presentation review failed.'); }
     finally { setBusy(false); }
   };
+  const createDeck = async () => {
+    if (!deckConsent) { setError('Confirm that Bixu may process this brief before generating files.'); return; }
+    if (deckBrief.trim().length < 50) { setError('Add at least 50 characters describing your project, idea or topic.'); return; }
+    setDeckBusy(true); setError(''); setDeckResult('');
+    try {
+      const result = await request<{
+        title:string; summary:string; provider:string; model:string; notice:string;
+        files:{id:string;filename:string;format:string;size:number}[];
+      }>('POST','/bixu/presentation/generate',{
+        consent:true,title:deckTitle.trim() || 'New presentation',brief:deckBrief.trim(),
+        audience:deckAudience.trim() || 'General audience',slideCount:deckSlides,
+        durationMinutes:deckMinutes,style:deckStyle,
+      });
+      setDeckResult(result.provider+' · '+result.model+' — '+result.notice);
+      for (const file of result.files) {
+        await downloadPath('/bixu/presentation/documents/'+file.id+'/download',file.filename);
+      }
+      await refresh();
+    } catch(e:any) { setError(e.message || 'Could not generate the presentation.'); }
+    finally { setDeckBusy(false); }
+  };
+
   const openDoc = async (doc:Doc) => {
     if(doc.kind!=='source') return;
     setBusy(true); setError('');
@@ -125,6 +156,33 @@ export function BixuPresentationStudio() {
 
   return <section className="space-y-4">
     <div className="panel space-y-4 p-5">
+      <div><p className="eyebrow">CREATE FROM SCRATCH</p><h2 className="mt-1 text-xl font-semibold">Build a new presentation</h2>
+        <p className="mt-1 max-w-3xl text-sm leading-6 text-mist">Describe your project or topic. Bixu creates an editable PowerPoint, a slide-format PDF and a separate speaker-script PDF. It uses only the configured free-model routes and falls back to a clearly labelled outline if those routes are unavailable.</p></div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="space-y-1 text-xs text-mist">Presentation title<input className="field" maxLength={180} placeholder="e.g. Campus food-waste exchange" value={deckTitle} onChange={(e)=>setDeckTitle(e.target.value)}/></label>
+        <label className="space-y-1 text-xs text-mist">Audience<input className="field" maxLength={500} value={deckAudience} onChange={(e)=>setDeckAudience(e.target.value)}/></label>
+        <label className="space-y-1 text-xs text-mist">Number of slides
+          <select className="field" value={deckSlides} onChange={(e)=>setDeckSlides(Number(e.target.value))}>{[4,5,6,7,8,9,10,11,12,13,14,15,16].map((n)=><option key={n} value={n}>{n} slides</option>)}</select>
+        </label>
+        <label className="space-y-1 text-xs text-mist">Presentation duration
+          <select className="field" value={deckMinutes} onChange={(e)=>setDeckMinutes(Number(e.target.value))}>{[2,3,5,7,10,12,15,20,25,30].map((n)=><option key={n} value={n}>{n} minutes</option>)}</select>
+        </label>
+        <label className="space-y-1 text-xs text-mist md:col-span-2">Design direction
+          <select className="field" value={deckStyle} onChange={(e)=>setDeckStyle(e.target.value as typeof deckStyle)}>
+            <option value="modern">Modern editorial</option><option value="minimal">Minimal</option><option value="corporate">Corporate</option><option value="bold">Bold / high contrast</option>
+          </select>
+        </label>
+      </div>
+      <label className="block space-y-1 text-xs text-mist">Project / topic brief
+        <textarea className="field" rows={6} minLength={50} maxLength={8000} placeholder="Explain the problem, target users, solution, features, technology, evidence, constraints and what you want the audience to remember. Separate implemented features from planned work." value={deckBrief} onChange={(e)=>setDeckBrief(e.target.value)}/>
+        <span className="block text-right">{deckBrief.length}/8000</span>
+      </label>
+      <label className="flex items-start gap-2 text-xs leading-5 text-mist"><input type="checkbox" checked={deckConsent} onChange={(e)=>setDeckConsent(e.target.checked)}/> I agree to send this brief to the configured AI provider for this presentation generation. Generated files will be stored privately in my HackVault account until I delete them.</label>
+      <div className="flex flex-wrap items-center gap-3"><button className="btn btn-primary" disabled={deckBusy || !deckConsent || deckBrief.trim().length<50} onClick={()=>void createDeck()}>{deckBusy?'Creating PPTX and PDFs…':'Generate new PPTX + PDFs'}</button><span className="text-xs text-mist">Creates 3 files: editable PPTX, slide PDF and speaker-script PDF.</span></div>
+      {deckBusy && <Spinner label="Bixu is building your presentation and speaker script…"/>}
+      {deckResult && <p className="rounded-lg border border-line p-3 text-xs leading-5 text-mist">{deckResult}</p>}
+    </div>
+    <div className="panel space-y-4 p-5">
       <div><p className="eyebrow">BIXU STUDIO</p><h2 className="mt-1 text-xl font-semibold">Presentation intelligence</h2>
         <p className="mt-1 max-w-3xl text-sm leading-6 text-mist">Upload a PPTX or PDF. Bixu reviews the story, slide content, layout signals, factual claims, speaker script and likely judge questions.</p></div>
       <label className="mb-3 flex items-start gap-2 text-xs leading-5 text-mist"><input type="checkbox" checked={documentConsent} onChange={(e)=>setDocumentConsent(e.target.checked)}/> I understand the document is sent to the configured AI provider for analysis and saved privately in my HackVault account until I delete it.</label>
@@ -180,7 +238,7 @@ export function BixuPresentationStudio() {
     <div className="panel space-y-3 p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold">Private learning memory</h3><p className="mt-1 text-xs text-mist">When enabled, Bixu can save stable, non-sensitive user and project preferences from future chats and document reviews.</p></div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={autoMemory} disabled={memoryBusy} onChange={(e)=>void setMemory(e.target.checked)}/> Enable automatic memory</label></div>
       <p className="text-xs leading-5 text-mist">Off by default. When you enable it, Bixu may save non-sensitive context. Documents stay private in your account until deleted. Memory is retrieval context, not model training. Disable this anytime; saved memories can be deleted in the Learning Memory tab.</p></div>
-    <div className="panel space-y-3 p-5"><div><h3 className="font-semibold">Rehearsal coach</h3><p className="mt-1 text-xs leading-5 text-mist">Paste a transcript or use browser speech recognition. Bixu measures pace, filler words and sentence length. This is not an emotion or anxiety detector.</p></div>
+    <div className="panel space-y-3 p-5"><div><h3 className="font-semibold">Rehearsal coach</h3><p className="mt-1 text-xs leading-5 text-mist">Paste a transcript or use browser speech recognition. Your browser may send speech audio to its configured recognition service; HackVault does not store the audio. The transcript is sent to Bixu only when you submit it. Bixu measures pace, filler words and sentence length, not confidence, anxiety or emotions.</p></div>
       <label className="flex items-start gap-2 text-xs leading-5 text-mist"><input type="checkbox" checked={rehearsalConsent} onChange={(e)=>setRehearsalConsent(e.target.checked)}/> I consent to share this rehearsal transcript with Bixu for delivery feedback. It will not be saved as an audio recording.</label>
       <div className="flex flex-wrap items-center gap-2"><button className="btn btn-ghost" onClick={recording?stopRecord:startRecord}>{recording?'Stop microphone':'Record rehearsal transcript'}</button>
         <label className="flex items-center gap-2 text-xs text-mist">Duration (seconds)<input className="field !w-28" type="number" min={5} max={3600} value={duration} onChange={(e)=>setDuration(Math.max(5,Math.min(3600,Number(e.target.value)||5)))}/></label></div>
