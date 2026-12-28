@@ -108,7 +108,7 @@ function stars(count: number, spread: number) {
 
 function atmosphere() {
   return new THREE.Mesh(new THREE.SphereGeometry(1.065, 128, 128), new THREE.ShaderMaterial({
-    vertexShader: \`
+    vertexShader: `
       varying vec3 vNormal;
       varying vec3 vViewDirection;
       void main() {
@@ -117,8 +117,8 @@ function atmosphere() {
         vViewDirection = normalize(-viewPosition.xyz);
         gl_Position = projectionMatrix * viewPosition;
       }
-    \`,
-    fragmentShader: \`
+    `,
+    fragmentShader: `
       varying vec3 vNormal;
       varying vec3 vViewDirection;
       void main() {
@@ -127,7 +127,7 @@ function atmosphere() {
         vec3 atmosphereColor = mix(vec3(0.10, 0.34, 0.72), vec3(0.28, 0.68, 1.0), rim);
         gl_FragColor = vec4(atmosphereColor, rim * 0.72);
       }
-    \`,
+    `,
     blending: THREE.AdditiveBlending,
     side: THREE.BackSide,
     transparent: true,
