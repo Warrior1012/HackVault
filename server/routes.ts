@@ -42,11 +42,11 @@ export function apiRouter(db: Db) {
   r.get('/facets', rateLimit(db, 120, 60_000, 'public-facets'), async (_req, res) => {
     const col = async (sql: string) => (await db.q(sql)).map((x) => x.v);
     res.json({
-      domains: await col('SELECT DISTINCT domain v FROM projects WHERE ${archiveFilter} ORDER BY 1'),
-      events: await col('SELECT DISTINCT e.name v FROM projects p JOIN hackathon_events e ON e.id=p.event_id WHERE ${archiveProjectFilter} ORDER BY 1'),
-      years: await col('SELECT DISTINCT year v FROM projects WHERE ${archiveFilter} ORDER BY 1 DESC'),
-      achievements: await col('SELECT DISTINCT achievement v FROM projects WHERE ${archiveFilter} ORDER BY 1'),
-      states: await col("SELECT DISTINCT state v FROM projects WHERE ${archiveFilter} AND state IS NOT NULL AND state <> '' ORDER BY 1"),
+      domains: await col(`SELECT DISTINCT domain v FROM projects WHERE ${archiveFilter} ORDER BY 1`),
+      events: await col(`SELECT DISTINCT e.name v FROM projects p JOIN hackathon_events e ON e.id=p.event_id WHERE ${archiveProjectFilter} ORDER BY 1`),
+      years: await col(`SELECT DISTINCT year v FROM projects WHERE ${archiveFilter} ORDER BY 1 DESC`),
+      achievements: await col(`SELECT DISTINCT achievement v FROM projects WHERE ${archiveFilter} ORDER BY 1`),
+      states: await col(`SELECT DISTINCT state v FROM projects WHERE ${archiveFilter} AND state IS NOT NULL AND state <> '' ORDER BY 1`),
     });
   });
   r.get('/projects', rateLimit(db, 120, 60_000, 'public-projects'), async (req, res) => {
@@ -111,8 +111,8 @@ export function apiRouter(db: Db) {
   });
 
   r.get('/stats', auth, async (req, res) => {
-    const [pub] = await db.q('SELECT count(*)::int projects, count(DISTINCT event_id)::int events FROM projects WHERE ${archiveFilter}');
-    const byDomain = await db.q('SELECT domain, count(*)::int count FROM projects WHERE ${archiveFilter} GROUP BY domain ORDER BY 2 DESC, 1');
+    const [pub] = await db.q(`SELECT count(*)::int projects, count(DISTINCT event_id)::int events FROM projects WHERE ${archiveFilter}`);
+    const byDomain = await db.q(`SELECT domain, count(*)::int count FROM projects WHERE ${archiveFilter} GROUP BY domain ORDER BY 2 DESC, 1`);
     const recentProjects = await db.q(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM} WHERE ${archiveProjectFilter} ORDER BY p.created_at DESC, p.year DESC, p.title LIMIT 5`);
     const own = await db.asUser(req.user!.id, async (q) => {
       const [c] = await q(`SELECT (SELECT count(*)::int FROM idea_checks) checks, (SELECT count(*)::int FROM saved_ideas) "savedIdeas"`);
