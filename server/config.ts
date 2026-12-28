@@ -18,15 +18,17 @@ export const config = {
   geminiFallbackTextModel: env.GEMINI_FALLBACK_TEXT_MODEL === 'gemini-3.5-flash-lite'
     ? env.GEMINI_FALLBACK_TEXT_MODEL : 'gemini-3.5-flash-lite',
   groqKey: env.GROQ_API_KEY || '',
-  // Fixed to the GPT-OSS 120B model available under Groq's Free-plan limits.
-  groqModel: 'openai/gpt-oss-120b',
   groqBaseUrl: env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
+  groqModel: 'qwen/qwen3.8-27b',
+  groqReasoningModel: 'openai/gpt-oss-120b',
   openRouterKey: env.OPENROUTER_API_KEY || '',
-  // Never allow a paid OpenRouter route: :free is mandatory.
-  openRouterModel: 'openai/gpt-oss-120b:free',
+  openRouterModel: 'google/gemma-4-31b-it:free',
   openRouterBaseUrl: env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
-  bixuProviderOrder: (env.BIXU_PROVIDER_ORDER || 'gemini,groq,openrouter')
-    .split(',').map((provider) => provider.trim().toLowerCase()).filter(Boolean),
+  // NVIDIA Nemotron is enabled only for explicit private demos/testing.
+  nvidiaKey: env.NVIDIA_API_KEY || '',
+  nvidiaBaseUrl: 'https://integrate.api.nvidia.com/v1',
+  nvidiaModel: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+  nvidiaDemoEnabled: env.BIXU_NVIDIA_DEMO_ENABLED === 'true',
   firebase: env.FIREBASE_PROJECT_ID && env.FIREBASE_API_KEY
     ? { projectId: env.FIREBASE_PROJECT_ID, apiKey: env.FIREBASE_API_KEY,
         authDomain: env.FIREBASE_AUTH_DOMAIN || `${env.FIREBASE_PROJECT_ID}.firebaseapp.com`, appId: env.FIREBASE_APP_ID }
