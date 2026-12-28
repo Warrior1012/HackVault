@@ -24,11 +24,12 @@ export const config = {
   openRouterKey: env.OPENROUTER_API_KEY || '',
   openRouterModel: 'google/gemma-4-31b-it:free',
   openRouterBaseUrl: env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
-  // NVIDIA Nemotron is enabled only for explicit private demos/testing.
+  // NVIDIA routing is enabled by default when a key is configured; set false to disable.
+  // Keep the key private and use this only for private development/demo traffic.
   nvidiaKey: env.NVIDIA_API_KEY || '',
   nvidiaBaseUrl: 'https://integrate.api.nvidia.com/v1',
   nvidiaModel: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
-  nvidiaDemoEnabled: env.BIXU_NVIDIA_DEMO_ENABLED === 'true',
+  nvidiaDemoEnabled: env.BIXU_NVIDIA_DEMO_ENABLED !== 'false',
   firebase: env.FIREBASE_PROJECT_ID && env.FIREBASE_API_KEY
     ? { projectId: env.FIREBASE_PROJECT_ID, apiKey: env.FIREBASE_API_KEY,
         authDomain: env.FIREBASE_AUTH_DOMAIN || `${env.FIREBASE_PROJECT_ID}.firebaseapp.com`, appId: env.FIREBASE_APP_ID }
