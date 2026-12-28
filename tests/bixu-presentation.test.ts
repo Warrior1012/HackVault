@@ -84,7 +84,7 @@ test('Bixu presentation workspace stores documents privately, exports files and 
     assert.equal(script.status, 201);
     const redesigned = await t.call('POST', '/bixu/presentation/documents/' + documentId + '/generate', owner, { format: 'pptx' });
     assert.equal(redesigned.status, 201);
-    assert.equal((await t.call('GET', '/bixu/presentation/documents', owner)).body.length, 7);
+    assert.equal((await t.call('GET', '/bixu/presentation/documents', owner)).body.length, 4);
 
     const noConsent = await t.call('POST', '/bixu/presentation/generate', owner, {
       consent: false, title: 'Campus Impact',
@@ -103,6 +103,7 @@ test('Bixu presentation workspace stores documents privately, exports files and 
     assert.equal(newDeck.body.provider, 'rules');
     assert.equal((await t.call('GET', '/bixu/presentation/documents/' + newDeck.body.files[0].id + '/download', owner)).status, 200);
     assert.equal((await t.call('GET', '/bixu/presentation/documents/' + newDeck.body.files[1].id + '/download', other)).status, 404);
+    assert.equal((await t.call('GET', '/bixu/presentation/documents', owner)).body.length, 7);
 
     const denied = await t.call('POST', '/bixu/presentation/rehearsal', owner, {
       consent: false, transcript: 'A short presentation rehearsal transcript.', durationSeconds: 30,
