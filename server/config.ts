@@ -11,7 +11,8 @@ export const config = {
   dataDir: env.DATA_DIR || path.resolve('data'),
   geminiKey: env.GEMINI_API_KEY || '',
   geminiBaseUrl: env.GEMINI_BASE_URL || undefined, // only for tests or a proxy
-  embedModel: env.GEMINI_EMBED_MODEL || 'gemini-embedding-2',
+  // Fixed to the Gemini Embedding 2 model with a published Free Tier.
+  embedModel: 'gemini-embedding-2',
   textModel: env.GEMINI_TEXT_MODEL === 'gemini-3.8-flash' ? env.GEMINI_TEXT_MODEL : 'gemini-3.8-flash',
   // Only allow models that have a published Gemini API Free Tier.
   geminiFallbackTextModel: env.GEMINI_FALLBACK_TEXT_MODEL === 'gemini-3.5-flash-lite'
