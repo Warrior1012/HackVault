@@ -5,6 +5,7 @@ import type { Db } from './db';
 import { config } from './config';
 import { compatibleBixu, geminiBixu, geminiExtractIdea, type BixuCompatibleProvider, type BixuReply } from './ai';
 import { extractProjectText } from './project-inspector';
+import { detectBixuTask, routeForBixuTask } from './bixu-routing';
 import { HttpError } from './errors';
 import { rateLimit } from './rate-limit';
 
@@ -142,49 +143,47 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
           OR p.title ILIKE '%'||$1||'%'
        ORDER BY p.is_demo ASC,p.year DESC LIMIT 8`, [terms || input.message]);
     const bixuInput = { message: input.message, history: thread.history, projects, memories: thread.memories.map((m) => `${m.title}: ${m.summary}`) };
-    type Provider = 'gemini' | BixuCompatibleProvider;
-    const modeOrder: Provider[] = ['gemini', 'groq', 'openrouter'];
-    const keyPresent: Record<Provider, boolean> = {
-      gemini: Boolean(config.geminiKey),
-      groq: Boolean(config.groqKey),
-      openrouter: Boolean(config.openRouterKey),
+    const task = detectBixuTask(input.message);
+    const route = routeForBixuTask(task, config.nvidiaDemoEnabled && Boolean(config.nvidiaKey));
+    const hasProviderKey = (provider: 'gemini' | BixuCompatibleProvider): boolean => {
+      if (provider === 'gemini') return Boolean(config.geminiKey);
+      if (provider === 'groq') return Boolean(config.groqKey);
+      if (provider === 'openrouter') return Boolean(config.openRouterKey);
+      return Boolean(config.nvidiaKey && config.nvidiaDemoEnabled);
     };
-    const configuredOrder = config.bixuProviderOrder.filter(
-      (provider): provider is Provider => modeOrder.includes(provider as Provider),
-    );
-    const orderedProviders = [...new Set(configuredOrder.length ? configuredOrder : modeOrder)]
-      .filter((provider) => keyPresent[provider]);
-    let mode: 'gemini' | 'groq' | 'openrouter' | 'rules' = 'rules';
+    const configuredSteps = route.filter((step) => hasProviderKey(step.provider));
+    let mode: 'gemini' | BixuCompatibleProvider | 'rules' = 'rules';
     let model = 'built-in rules';
     let notice: string | undefined;
     let reply: BixuReply | undefined;
 
-    for (const provider of orderedProviders) {
+    for (const step of configuredSteps) {
       try {
-        if (provider === 'gemini') {
-          const generated = await geminiBixu(bixuInput);
+        if (step.provider === 'gemini') {
+          const generated = await geminiBixu(bixuInput, [step.model]);
           reply = generated.reply;
           model = generated.model;
         } else {
-          reply = await compatibleBixu(bixuInput, provider);
-          model = provider === 'groq' ? config.groqModel : config.openRouterModel;
+          reply = await compatibleBixu(bixuInput, step.provider, step.model);
+          model = step.model;
         }
-        mode = provider;
+        mode = step.provider;
         break;
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
-        console.error('Bixu provider ' + provider + ' failed:', detail.slice(0, 700));
+        console.error('Bixu route ' + task + ' via ' + step.provider + '/' + step.model + ' failed:', detail.slice(0, 700));
       }
     }
 
     if (!reply) {
       reply = ruleReply(input.message, projects);
       mode = 'rules';
-      notice = orderedProviders.length
-        ? 'Configured AI providers were unavailable. This answer uses built-in guidance and retrieved records instead.'
-        : 'No AI provider is configured. Add provider keys to the backend environment to enable AI replies.';
-    } else if (mode !== orderedProviders[0]) {
-      notice = 'The primary AI provider was unavailable. Bixu switched to ' + mode + ' (' + model + ').';
+      notice = configuredSteps.length
+        ? 'Configured AI route steps were unavailable. This answer uses built-in guidance and retrieved records instead.'
+        : 'No enabled AI provider is configured. Add a free-tier provider key to the backend environment to enable AI replies.';
+    } else {
+      const selectedIndex = route.findIndex((step) => step.provider === mode && step.model === model);
+      if (selectedIndex > 0) notice = 'Bixu classified this as ' + task.replace(/_/g, ' ') + ' and switched to ' + mode + ' (' + model + ') after an earlier route step was unavailable.';
     }
 
     const stored = await db.asUser(uid, async (q) => {
@@ -196,8 +195,7 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
       await q('UPDATE bixu_threads SET updated_at=now() WHERE id=$1', [threadId]);
       return { userId, assistantId };
     });
-    res.json({ threadId, ...reply, mode, notice,
-      model, messageIds: stored });
+    res.json({ threadId, ...reply, mode, task, notice, model, messageIds: stored });
   });
 
   r.get('/memory', async (req, res) => {
@@ -226,8 +224,10 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
     if (!Buffer.isBuffer(bytes)) throw new HttpError(400, 'Upload a ZIP or text file');
     const source = extractProjectText(filename, bytes);
     let extracted;
-    try { extracted = await geminiExtractIdea(source); }
-    catch (e) {
+    try {
+      try { extracted = await geminiExtractIdea(source, config.geminiFallbackTextModel); }
+      catch { extracted = await geminiExtractIdea(source, config.textModel); }
+    } catch (e) {
       console.error('Bixu project extraction failed:', (e as Error).message);
       throw new HttpError(502, 'Gemini could not safely extract this project. Try a clearer README or TXT brief; no fields were guessed.');
     }

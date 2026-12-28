@@ -96,8 +96,11 @@ async function geminiBixuWithModel(input: BixuInput, model: string): Promise<Bix
   return normaliseBixuReply(res.text ?? '', input);
 }
 
-export async function geminiBixu(input: BixuInput): Promise<{ reply: BixuReply; model: string }> {
-  const models = [...new Set([config.textModel, config.geminiFallbackTextModel].filter(Boolean))];
+export async function geminiBixu(
+  input: BixuInput,
+  preferredModels?: string[],
+): Promise<{ reply: BixuReply; model: string }> {
+  const models = [...new Set((preferredModels?.length ? preferredModels : [config.textModel, config.geminiFallbackTextModel]).filter(Boolean))];
   const failures: string[] = [];
   for (const model of models) {
     try {
@@ -111,20 +114,20 @@ export async function geminiBixu(input: BixuInput): Promise<{ reply: BixuReply; 
   throw new Error('All configured Gemini models failed. ' + failures.join(' | '));
 }
 
-export type BixuCompatibleProvider = 'groq' | 'openrouter';
+export type BixuCompatibleProvider = 'groq' | 'openrouter' | 'nvidia';
 
 type CompatibleProviderConfig = {
-  key: string;
-  baseUrl: string;
-  model: string;
+  key: string; baseUrl: string; model: string; allowedModels: string[];
 };
 
 function compatibleProviderConfig(provider: BixuCompatibleProvider): CompatibleProviderConfig {
   switch (provider) {
     case 'groq':
-      return { key: config.groqKey, baseUrl: config.groqBaseUrl, model: config.groqModel };
+      return { key: config.groqKey, baseUrl: config.groqBaseUrl, model: config.groqModel, allowedModels: [config.groqModel, config.groqReasoningModel] };
     case 'openrouter':
-      return { key: config.openRouterKey, baseUrl: config.openRouterBaseUrl, model: config.openRouterModel };
+      return { key: config.openRouterKey, baseUrl: config.openRouterBaseUrl, model: config.openRouterModel, allowedModels: [config.openRouterModel] };
+    case 'nvidia':
+      return { key: config.nvidiaKey, baseUrl: config.nvidiaBaseUrl, model: config.nvidiaModel, allowedModels: [config.nvidiaModel] };
   }
 }
 
@@ -132,9 +135,12 @@ function compatibleProviderConfig(provider: BixuCompatibleProvider): CompatibleP
 export async function compatibleBixu(
   input: BixuInput,
   provider: BixuCompatibleProvider,
+  requestedModel?: string,
 ): Promise<BixuReply> {
   const settings = compatibleProviderConfig(provider);
   if (!settings.key) throw new Error(provider.toUpperCase() + ' API key is not configured');
+  const model = requestedModel ?? settings.model;
+  if (!settings.allowedModels.includes(model)) throw new Error('Blocked non-allowlisted ' + provider.toUpperCase() + ' model: ' + model);
   const baseUrl = settings.baseUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
     Authorization: 'Bearer ' + settings.key,
@@ -147,15 +153,16 @@ export async function compatibleBixu(
   const response = await fetch(baseUrl + '/chat/completions', {
     method: 'POST',
     headers,
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(provider === 'nvidia' ? 45_000 : 15_000),
     body: JSON.stringify({
-      model: settings.model,
+      model,
       messages: [
         { role: 'system', content: bixuSystemInstruction },
         { role: 'user', content: JSON.stringify(input) },
       ],
       response_format: { type: 'json_object' },
-      max_tokens: 2000,
+      ...(provider === 'nvidia' ? { reasoning_effort: 'high' } : {}),
+      max_tokens: provider === 'nvidia' ? 4096 : 2000,
     }),
   });
   if (!response.ok) {
@@ -187,9 +194,9 @@ export type ExtractedIdea = {
   verifiedFields: string[]; missingFields: string[];
 };
 
-export async function geminiExtractIdea(source: string): Promise<ExtractedIdea> {
+export async function geminiExtractIdea(source: string, model: string = config.geminiFallbackTextModel): Promise<ExtractedIdea> {
   const res = await ai().models.generateContent({
-    model: config.textModel,
+    model,
     contents: source.slice(0, 50000),
     config: {
       systemInstruction:
