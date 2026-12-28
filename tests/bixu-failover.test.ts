@@ -46,12 +46,13 @@ test('Bixu fails over through Gemini, Groq, Mistral, NVIDIA, OpenRouter, then ru
   const servers = [geminiServer, groqServer, mistralServer, nvidiaServer, openRouterServer];
   await Promise.all(servers.map((server) => once(server, 'listening')));
 
-  const baseUrl = (server: Server) => 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/v1';
+  const rootUrl = (server: Server) => 'http://127.0.0.1:' + (server.address() as AddressInfo).port;
+  const baseUrl = (server: Server) => rootUrl(server) + '/v1';
   Object.assign(process.env, {
     GEMINI_API_KEY: 'test-gemini-key',
     GEMINI_TEXT_MODEL: 'primary-model',
     GEMINI_FALLBACK_TEXT_MODEL: 'gemini-3.5-flash',
-    GEMINI_BASE_URL: baseUrl(geminiServer),
+    GEMINI_BASE_URL: rootUrl(geminiServer),
     GROQ_API_KEY: 'test-groq-key',
     GROQ_BIXU_MODEL: 'openai/gpt-oss-120b',
     GROQ_BASE_URL: baseUrl(groqServer),
