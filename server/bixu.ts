@@ -3,7 +3,7 @@ import express, { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { Db } from './db';
 import { config } from './config';
-import { geminiBixu, geminiExtractIdea, groqBixu, type BixuReply } from './ai';
+import { compatibleBixu, geminiBixu, geminiExtractIdea, type BixuCompatibleProvider, type BixuReply } from './ai';
 import { extractProjectText } from './project-inspector';
 import { HttpError } from './errors';
 import { rateLimit } from './rate-limit';
@@ -142,48 +142,56 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
           OR p.title ILIKE '%'||$1||'%'
        ORDER BY p.is_demo ASC,p.year DESC LIMIT 8`, [terms || input.message]);
     const bixuInput = { message: input.message, history: thread.history, projects, memories: thread.memories.map((m) => `${m.title}: ${m.summary}`) };
-    let mode: 'gemini' | 'groq' | 'rules' = 'rules';
+    type Provider = 'gemini' | BixuCompatibleProvider;
+    const modeOrder: Provider[] = ['gemini', 'groq', 'mistral', 'nvidia', 'openrouter'];
+    const keyPresent: Record<Provider, boolean> = {
+      gemini: Boolean(config.geminiKey),
+      groq: Boolean(config.groqKey),
+      mistral: Boolean(config.mistralKey),
+      nvidia: Boolean(config.nvidiaKey),
+      openrouter: Boolean(config.openRouterKey),
+    };
+    const configuredOrder = config.bixuProviderOrder.filter(
+      (provider): provider is Provider => modeOrder.includes(provider as Provider),
+    );
+    const orderedProviders = [...new Set(configuredOrder.length ? configuredOrder : modeOrder)]
+      .filter((provider) => keyPresent[provider]);
+    let mode: 'gemini' | 'groq' | 'mistral' | 'nvidia' | 'openrouter' | 'rules' = 'rules';
     let model = 'built-in rules';
     let notice: string | undefined;
-    let reply: BixuReply;
-    if (config.geminiKey) {
+    let reply: BixuReply | undefined;
+
+    for (const provider of orderedProviders) {
       try {
-        const generated = await geminiBixu(bixuInput);
-        reply = generated.reply;
-        mode = 'gemini';
-        model = generated.model;
-      } catch (geminiError) {
-        console.error('Bixu Gemini models failed:', (geminiError as Error).message);
-        if (config.groqKey) {
-          try {
-            reply = await groqBixu(bixuInput);
-            mode = 'groq';
-            model = config.groqModel;
-            notice = 'Gemini models are temporarily unavailable. This reply was generated using the Groq backup model.';
-          } catch (groqError) {
-            console.error('Bixu Groq fallback failed:', (groqError as Error).message);
-            reply = ruleReply(input.message, projects);
-            notice = 'Gemini and Groq are unavailable right now. This answer uses built-in guidance and retrieved records instead.';
-          }
+        if (provider === 'gemini') {
+          const generated = await geminiBixu(bixuInput);
+          reply = generated.reply;
+          model = generated.model;
         } else {
-          reply = ruleReply(input.message, projects);
-          notice = 'Gemini is unavailable right now. Add GROQ_API_KEY in the backend environment to enable an independent AI backup. This answer uses built-in guidance and retrieved records instead.';
+          reply = await compatibleBixu(bixuInput, provider);
+          model = provider === 'groq' ? config.groqModel
+            : provider === 'mistral' ? config.mistralModel
+            : provider === 'nvidia' ? config.nvidiaModel
+            : config.openRouterModel;
         }
+        mode = provider;
+        break;
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        console.error('Bixu provider ' + provider + ' failed:', detail.slice(0, 700));
       }
-    } else if (config.groqKey) {
-      try {
-        reply = await groqBixu(bixuInput);
-        mode = 'groq';
-        model = config.groqModel;
-      } catch (groqError) {
-        console.error('Bixu Groq fallback failed:', (groqError as Error).message);
-        reply = ruleReply(input.message, projects);
-        notice = 'Groq is unavailable right now. This answer uses built-in guidance and retrieved records instead.';
-      }
-    } else {
-      reply = ruleReply(input.message, projects);
-      notice = 'No AI provider is configured. This answer uses built-in guidance and retrieved records instead.';
     }
+
+    if (!reply) {
+      reply = ruleReply(input.message, projects);
+      mode = 'rules';
+      notice = orderedProviders.length
+        ? 'Configured AI providers were unavailable. This answer uses built-in guidance and retrieved records instead.'
+        : 'No AI provider is configured. Add provider keys to the backend environment to enable AI replies.';
+    } else if (mode !== orderedProviders[0]) {
+      notice = 'The primary AI provider was unavailable. Bixu switched to ' + mode + ' (' + model + ').';
+    }
+
     const stored = await db.asUser(uid, async (q) => {
       const userId = randomUUID(), assistantId = randomUUID();
       await q('INSERT INTO bixu_messages (id,thread_id,user_id,role,content,sources) VALUES ($1,$2,$3,$4,$5,$6)',
