@@ -92,9 +92,20 @@ export function detectBixuTask(message: string): BixuTask {
   return 'general';
 }
 
-/** NVIDIA is prepended only for explicitly enabled private demo sessions, and only for deep reasoning. */
+/**
+ * NVIDIA is used selectively: first for long documents (1M-context use case),
+ * and after Groq's GPT-OSS for deep reasoning. Casual chat never consumes it.
+ */
 export function routeForBixuTask(task: BixuTask, nvidiaDemoEnabled = false): BixuRouteStep[] {
   const route = [...ROUTES[task]];
-  if (task === 'deep_reasoning' && nvidiaDemoEnabled) route.unshift({ provider: 'nvidia', model: M.nvidiaDemo });
+  if (!nvidiaDemoEnabled) return route;
+
+  const nvidiaStep: BixuRouteStep = { provider: 'nvidia', model: M.nvidiaDemo };
+  if (task === 'long_document') {
+    route.unshift(nvidiaStep);
+  } else if (task === 'deep_reasoning') {
+    const groqIndex = route.findIndex((step) => step.provider === 'groq');
+    route.splice(groqIndex >= 0 ? groqIndex + 1 : 0, 0, nvidiaStep);
+  }
   return route;
 }
