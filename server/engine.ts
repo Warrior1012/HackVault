@@ -7,12 +7,13 @@ import type { EngineMode, Idea, Match, Project } from '../shared/types';
 
 export const LOCAL_MODEL = 'local-hash-v1';
 const toSql = (v: number[]) => `[${v.join(',')}]`;
+const archiveFilter = (db: Db) => db.kind === 'postgres' ? 'p.is_demo=false' : 'TRUE';
 
 /** Embed every public project that has no vector for this model yet. */
 export async function ensureEmbeddings(db: Db, mode: EngineMode) {
   const model = mode === 'gemini' ? config.embedModel : LOCAL_MODEL;
   const missing = await db.q<Project>(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM}
-    WHERE NOT EXISTS (SELECT 1 FROM project_embeddings pe WHERE pe.project_id=p.id AND pe.model=$1)`, [model]);
+    WHERE ${archiveFilter(db)} AND NOT EXISTS (SELECT 1 FROM project_embeddings pe WHERE pe.project_id=p.id AND pe.model=$1)`, [model]);
   for (let i = 0; i < missing.length; i += 4) {
     await Promise.all(missing.slice(i, i + 4).map(async (p) => {
       const v = mode === 'gemini' ? await geminiEmbed(projectText(p), 'document', p.title) : localEmbed(projectText(p));
@@ -39,16 +40,17 @@ export async function findMatches(db: Db, idea: Idea, excludeId = ''): Promise<{
   }
   if (ideaVec.length !== DIMS) throw new Error('Bad vector');
 
-  // Candidate retrieval: nearest vectors (pgvector) plus full-text keyword hits.
   const terms = [...new Set(words(ideaText(idea)).flatMap((w) => w.replace(/[^a-z0-9]/g, '') || []))].slice(0, 60).join(' | ');
   const ids = await db.q<{ id: string }>(`
-    (SELECT project_id AS id FROM project_embeddings WHERE model=$1 AND project_id<>$4 ORDER BY embedding <=> $2::vector LIMIT 30)
+    (SELECT pe.project_id AS id FROM project_embeddings pe JOIN projects p ON p.id=pe.project_id
+      WHERE pe.model=$1 AND pe.project_id<>$4 AND ${archiveFilter(db)} ORDER BY pe.embedding <=> $2::vector LIMIT 30)
     UNION
-    (SELECT id FROM projects WHERE search @@ to_tsquery('english',$3) AND id<>$4 ORDER BY ts_rank(search, to_tsquery('english',$3)) DESC LIMIT 30)`,
+    (SELECT id FROM projects WHERE ${db.kind === 'postgres' ? 'is_demo=false' : 'TRUE'} AND search @@ to_tsquery('english',$3) AND id<>$4
+      ORDER BY ts_rank(search, to_tsquery('english',$3)) DESC LIMIT 30)`,
     [model, toSql(ideaVec), terms || 'none', excludeId]);
   const rows = await db.q<Project & { vec: string }>(`SELECT ${PROJECT_COLUMNS}, pe.embedding::text AS vec FROM ${PROJECT_FROM}
-    JOIN project_embeddings pe ON pe.project_id=p.id AND pe.model=$1 WHERE p.id = ANY($2)`, [model, ids.map((r) => r.id)]);
-  const all = await db.q<Project>(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM}`);
+    JOIN project_embeddings pe ON pe.project_id=p.id AND pe.model=$1 WHERE ${archiveFilter(db)} AND p.id = ANY($2)`, [model, ids.map((r) => r.id)]);
+  const all = await db.q<Project>(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM} WHERE ${archiveFilter(db)}`);
   const idf = corpusIdf(all);
   const matches = rankMatches(idea, ideaVec, rows.map(({ vec, ...project }) => ({ project, vec: JSON.parse(vec) })), mode, idf);
   return { matches, mode, model, notice };

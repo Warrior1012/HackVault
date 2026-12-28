@@ -25,6 +25,8 @@ const iso = (d: unknown) => new Date(d as string).toISOString();
 export function apiRouter(db: Db) {
   const r = Router();
   const { router: authRouter, requireUser: auth } = authModule(db);
+  const archiveFilter = db.kind === 'postgres' ? 'is_demo=false' : 'TRUE';
+  const archiveProjectFilter = db.kind === 'postgres' ? 'p.is_demo=false' : 'TRUE';
   r.use(express.json({ limit: '200kb', type: 'application/json' }) as express.RequestHandler);
   r.use('/auth', rateLimit(db, 30, 60_000, 'auth', 'Too many sign-in attempts. Wait a minute and try again.'), authRouter);
 
@@ -40,11 +42,11 @@ export function apiRouter(db: Db) {
   r.get('/facets', rateLimit(db, 120, 60_000, 'public-facets'), async (_req, res) => {
     const col = async (sql: string) => (await db.q(sql)).map((x) => x.v);
     res.json({
-      domains: await col('SELECT DISTINCT domain v FROM projects ORDER BY 1'),
-      events: await col('SELECT DISTINCT e.name v FROM projects p JOIN hackathon_events e ON e.id=p.event_id ORDER BY 1'),
-      years: await col('SELECT DISTINCT year v FROM projects ORDER BY 1 DESC'),
-      achievements: await col('SELECT DISTINCT achievement v FROM projects ORDER BY 1'),
-      states: await col("SELECT DISTINCT state v FROM projects WHERE state IS NOT NULL AND state <> '' ORDER BY 1"),
+      domains: await col('SELECT DISTINCT domain v FROM projects WHERE ${archiveFilter} ORDER BY 1'),
+      events: await col('SELECT DISTINCT e.name v FROM projects p JOIN hackathon_events e ON e.id=p.event_id WHERE ${archiveProjectFilter} ORDER BY 1'),
+      years: await col('SELECT DISTINCT year v FROM projects WHERE ${archiveFilter} ORDER BY 1 DESC'),
+      achievements: await col('SELECT DISTINCT achievement v FROM projects WHERE ${archiveFilter} ORDER BY 1'),
+      states: await col("SELECT DISTINCT state v FROM projects WHERE ${archiveFilter} AND state IS NOT NULL AND state <> '' ORDER BY 1"),
     });
   });
   r.get('/projects', rateLimit(db, 120, 60_000, 'public-projects'), async (req, res) => {
@@ -58,10 +60,10 @@ export function apiRouter(db: Db) {
     if (f.year) add((n) => `p.year=${n}`, Number(f.year));
     if (f.achievement) add((n) => `p.achievement=${n}`, f.achievement);
     if (f.state) add((n) => `p.state=${n}`, f.state);
-    res.json(await db.q(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM} ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY p.year DESC, p.title`, params));
+    res.json(await db.q(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM} WHERE ${archiveProjectFilter} ${where.length ? `AND ${where.join(' AND ')}` : ''} ORDER BY p.year DESC, p.title`, params));
   });
   const project = async (slug: unknown) => {
-    const [p] = await db.q<Project>(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM} WHERE p.slug=$1`, [slug]);
+    const [p] = await db.q<Project>(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM} WHERE p.slug=$1 AND ${archiveProjectFilter}`, [slug]);
     if (!p) throw new HttpError(404, 'Project not found');
     return p;
   };
@@ -109,9 +111,9 @@ export function apiRouter(db: Db) {
   });
 
   r.get('/stats', auth, async (req, res) => {
-    const [pub] = await db.q('SELECT count(*)::int projects, count(DISTINCT event_id)::int events FROM projects');
-    const byDomain = await db.q('SELECT domain, count(*)::int count FROM projects GROUP BY domain ORDER BY 2 DESC, 1');
-    const recentProjects = await db.q(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM} ORDER BY p.created_at DESC, p.year DESC, p.title LIMIT 5`);
+    const [pub] = await db.q('SELECT count(*)::int projects, count(DISTINCT event_id)::int events FROM projects WHERE ${archiveFilter}');
+    const byDomain = await db.q('SELECT domain, count(*)::int count FROM projects WHERE ${archiveFilter} GROUP BY domain ORDER BY 2 DESC, 1');
+    const recentProjects = await db.q(`SELECT ${PROJECT_COLUMNS} FROM ${PROJECT_FROM} WHERE ${archiveProjectFilter} ORDER BY p.created_at DESC, p.year DESC, p.title LIMIT 5`);
     const own = await db.asUser(req.user!.id, async (q) => {
       const [c] = await q(`SELECT (SELECT count(*)::int FROM idea_checks) checks, (SELECT count(*)::int FROM saved_ideas) "savedIdeas"`);
       const recent = await q(`SELECT c.id, c.idea->>'title' title, s.overall top, s.category, c.created_at FROM idea_checks c
