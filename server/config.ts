@@ -11,22 +11,21 @@ export const config = {
   dataDir: env.DATA_DIR || path.resolve('data'),
   geminiKey: env.GEMINI_API_KEY || '',
   geminiBaseUrl: env.GEMINI_BASE_URL || undefined, // only for tests or a proxy
-  embedModel: env.GEMINI_EMBED_MODEL || 'gemini-embedding-2',
-  textModel: env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash',
-  geminiFallbackTextModel: env.GEMINI_FALLBACK_TEXT_MODEL || 'gemini-3.6-flash',
+  // Fixed to the Gemini Embedding 2 model with a published Free Tier.
+  embedModel: 'gemini-embedding-2',
+  textModel: env.GEMINI_TEXT_MODEL === 'gemini-3.8-flash' ? env.GEMINI_TEXT_MODEL : 'gemini-3.8-flash',
+  // Only allow models that have a published Gemini API Free Tier.
+  geminiFallbackTextModel: env.GEMINI_FALLBACK_TEXT_MODEL === 'gemini-3.5-flash-lite'
+    ? env.GEMINI_FALLBACK_TEXT_MODEL : 'gemini-3.5-flash-lite',
   groqKey: env.GROQ_API_KEY || '',
-  groqModel: env.GROQ_BIXU_MODEL || 'openai/gpt-oss-120b',
+  // Fixed to the GPT-OSS 120B model available under Groq's Free-plan limits.
+  groqModel: 'openai/gpt-oss-120b',
   groqBaseUrl: env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1',
-  nvidiaKey: env.NVIDIA_API_KEY || '',
-  nvidiaModel: env.NVIDIA_BIXU_MODEL || 'nvidia/nemotron-3.5-super-vl-120b-a12b',
-  nvidiaBaseUrl: env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1',
   openRouterKey: env.OPENROUTER_API_KEY || '',
-  openRouterModel: env.OPENROUTER_BIXU_MODEL || 'openai/gpt-oss-120b',
+  // Never allow a paid OpenRouter route: :free is mandatory.
+  openRouterModel: 'openai/gpt-oss-120b:free',
   openRouterBaseUrl: env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
-  mistralKey: env.MISTRAL_API_KEY || '',
-  mistralModel: env.MISTRAL_BIXU_MODEL || 'mistral-small-latest',
-  mistralBaseUrl: env.MISTRAL_BASE_URL || 'https://api.mistral.ai/v1',
-  bixuProviderOrder: (env.BIXU_PROVIDER_ORDER || 'gemini,groq,mistral,nvidia,openrouter')
+  bixuProviderOrder: (env.BIXU_PROVIDER_ORDER || 'gemini,groq,openrouter')
     .split(',').map((provider) => provider.trim().toLowerCase()).filter(Boolean),
   firebase: env.FIREBASE_PROJECT_ID && env.FIREBASE_API_KEY
     ? { projectId: env.FIREBASE_PROJECT_ID, apiKey: env.FIREBASE_API_KEY,
