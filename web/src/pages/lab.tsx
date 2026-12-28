@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { request } from '../backend';
 import { BixuAvatar, ErrorBox, PageTitle, Spinner, useLoad } from '../ui';
 import { emptyDraft, IdeaForm, type Draft } from './form';
+import { BixuPresentationStudio } from '../bixu-presentation';
 import type { Idea, Report } from '../../../shared/types';
 
 type Source = { title: string; reason: string };
@@ -27,7 +28,7 @@ const START: ChatMessage = {
 };
 
 export function IdeaLab() {
-  const [tab, setTab] = useState<'chat' | 'intake' | 'memory'>('chat');
+  const [tab, setTab] = useState<'chat' | 'intake' | 'memory' | 'studio'>('chat');
   const [messages, setMessages] = useState<ChatMessage[]>([START]);
   const [threadId, setThreadId] = useState<string | undefined>(() => { try { return localStorage.getItem('hv-bixu-thread') || undefined; } catch { return undefined; } });
   const history = useLoad<ThreadMessage[]>(threadId ? `/bixu/threads/${threadId}/messages` : null);
@@ -201,7 +202,7 @@ export function IdeaLab() {
         sub={<span className="inline-flex items-center gap-2"><BixuAvatar small />Meet Bixu: your hackathon, ideation, pitch and product-building companion.</span>}
         actions={<span className="chip !border-sky-400/40 !text-sky-300">BIXU · {busy ? 'WORKING' : 'READY'}</span>} />
       <div className="mb-5 flex flex-wrap gap-2 border-b border-line pb-3" role="tablist" aria-label="Bixu workspace">
-        {([['chat','Bixu Chat'],['intake','Project Intake'],['memory','Learning Memory']] as const).map(([key,label]) =>
+        {([['chat','Bixu Chat'],['intake','Project Intake'],['memory','Learning Memory'],['studio','Presentation Studio']] as const).map(([key,label]) =>
           <button key={key} role="tab" aria-selected={tab===key} onClick={()=>setTab(key)}
             className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${tab===key?'border-sky-400/40 bg-sky-500/15 text-white':'border-transparent text-mist hover:bg-white/5'}`}>{label}</button>)}
       </div>
@@ -283,6 +284,7 @@ export function IdeaLab() {
           {memoryError ? <p className="mt-2 text-xs text-close">{memoryError}</p> : !memories?.length ? <p className="mt-2 text-xs text-mist">No summaries saved yet.</p> : <ul className="mt-2 space-y-3">{memories.map(m=><li key={m.id} className="rounded-lg border border-line p-3"><div className="flex items-start justify-between gap-2"><b className="text-sm">{m.title}</b><button className="text-xs text-close underline" onClick={async()=>{await request('DELETE',`/bixu/memory/${m.id}`);await reloadMemories();}}>Delete</button></div><p className="mt-1 line-clamp-4 whitespace-pre-wrap text-xs text-mist">{m.summary}</p></li>)}</ul>}
         </aside>
       </section>}
+      {tab === 'studio' && <BixuPresentationStudio/>}
     </>
   );
 }

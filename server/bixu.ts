@@ -8,6 +8,7 @@ import { extractProjectText } from './project-inspector';
 import { detectBixuTask, routeForBixuTask } from './bixu-routing';
 import { HttpError } from './errors';
 import { rateLimit } from './rate-limit';
+import { bixuPresentationRouter } from './bixu-presentation';
 
 const MAX_UPLOAD = 5 * 1024 * 1024;
 const messageSchema = z.object({
@@ -101,6 +102,7 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
     await q("DELETE FROM bixu_messages WHERE user_id=$1 AND created_at < now() - interval '24 hours'", [uid]);
   });
   r.use(auth);
+  r.use('/presentation', bixuPresentationRouter(db));
 
   r.get('/threads/:id/messages', async (req, res) => {
     const uid = req.user!.id;
@@ -133,7 +135,9 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
         'SELECT role,content FROM bixu_messages WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 12', [threadId]);
       const memories = await q<{ title: string; summary: string }>(
         'SELECT title,summary FROM bixu_memories ORDER BY created_at DESC LIMIT 8');
-      return { history: history.reverse(), memories };
+      const [preferences] = await q<{ auto_memory_enabled: boolean }>(
+        'SELECT auto_memory_enabled FROM bixu_preferences WHERE user_id=$1', [uid]);
+      return { history: history.reverse(), memories, autoMemoryEnabled: Boolean(preferences?.auto_memory_enabled) };
     });
     const terms = input.message.split(/\s+/).filter((x) => x.length > 2).slice(0, 8).join(' ');
     const projects = await db.q<ProjectContext>(
@@ -142,7 +146,11 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
        WHERE p.search @@ websearch_to_tsquery('english',$1)
           OR p.title ILIKE '%'||$1||'%'
        ORDER BY p.is_demo ASC,p.year DESC LIMIT 8`, [terms || input.message]);
-    const bixuInput = { message: input.message, history: thread.history, projects, memories: thread.memories.map((m) => `${m.title}: ${m.summary}`) };
+    const bixuInput = {
+      message: input.message, history: thread.history, projects,
+      memories: thread.memories.map((m) => `${m.title}: ${m.summary}`),
+      autoMemoryEnabled: thread.autoMemoryEnabled,
+    };
     const task = detectBixuTask(input.message);
     const route = routeForBixuTask(task, config.nvidiaDemoEnabled && Boolean(config.nvidiaKey));
     const hasProviderKey = (provider: 'gemini' | BixuCompatibleProvider): boolean => {
@@ -192,6 +200,21 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
         [userId, threadId, uid, 'user', input.message, JSON.stringify([])]);
       await q('INSERT INTO bixu_messages (id,thread_id,user_id,role,content,sources) VALUES ($1,$2,$3,$4,$5,$6)',
         [assistantId, threadId, uid, 'assistant', reply.answer, JSON.stringify(reply.sources)]);
+      if (thread.autoMemoryEnabled) {
+        const candidates = (reply.memoryCandidates ?? []).slice(0, 2);
+        for (const candidate of candidates) {
+          const combined = candidate.title + ' ' + candidate.summary;
+          const sensitive = /password|passcode|api[ _-]?key|access token|secret|private key|credit card|bank account|medical|diagnos|medication|religion|political party|sexual orientation|trauma|self[- ]harm/i.test(combined);
+          if (sensitive || candidate.summary.trim().length < 20) continue;
+          const title = candidate.title.trim().slice(0, 120);
+          const summary = candidate.summary.trim().slice(0, 2000);
+          const [existing] = await q('SELECT id FROM bixu_memories WHERE user_id=$1 AND lower(title)=lower($2) AND lower(summary)=lower($3) LIMIT 1', [uid, title, summary]);
+          if (!existing) await q(
+            'INSERT INTO bixu_memories (id,user_id,title,summary,consent_at) VALUES ($1,$2,$3,$4,now())',
+            [randomUUID(), uid, title, summary],
+          );
+        }
+      }
       await q('UPDATE bixu_threads SET updated_at=now() WHERE id=$1', [threadId]);
       return { userId, assistantId };
     });
