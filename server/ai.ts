@@ -171,7 +171,7 @@ export async function compatibleBixu(
   };
   const rawContent = payload.choices?.[0]?.message?.content;
   const content = Array.isArray(rawContent)
-    ? rawContent.map((part) => part.text ?? '').join('\\n')
+    ? rawContent.map((part) => part.text ?? '').join('\n')
     : rawContent;
   if (!content) throw new Error(provider.toUpperCase() + ' returned an empty Bixu response');
   return normaliseBixuReply(content, input);
