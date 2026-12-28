@@ -27,69 +27,71 @@ function angleLerp(cur: number, target: number, a: number) {
   return cur + d * a;
 }
 
-let textureCache: { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } | null = null;
+// NASA GSFC Scientific Visualization Studio, "Equirectangular Projected Earth for LARGEST".
+// 8192 × 4096 global texture, explicitly published to be wrapped onto a sphere.
+const NASA_EARTH_TEXTURE = 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a003600/a003615/flat_earth_Largest_still-0330.jpg';
+const NASA_EARTH_FALLBACK = 'https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a003600/a003615/flat_earth03.jpg';
+
+let textureCache: { map: THREE.Texture } | null = null;
 function earthTextures() {
   if (textureCache) return textureCache;
-  const W = 2048, H = 1024;
-  const c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d')!;
-  const bc = document.createElement('canvas'); bc.width = 1024; bc.height = 512;
-  const b = bc.getContext('2d')!;
-  b.fillStyle = '#080808'; b.fillRect(0, 0, 1024, 512);
-  const og = x.createLinearGradient(0, 0, 0, H);
-  [[0, '#07193b'], [.25, '#06224f'], [.5, '#07295e'], [.75, '#06224f'], [1, '#07193b']].forEach(([s, col]) => og.addColorStop(s as number, col as string));
-  x.fillStyle = og; x.fillRect(0, 0, W, H);
-  x.save(); x.globalAlpha = 0.32;
-  [[1020, 480, 150], [1160, 490, 175], [1280, 540, 160], [940, 390, 130], [560, 440, 190], [1460, 680, 150]].forEach(([px, py, r]) => {
-    const g = x.createRadialGradient(px, py, r * 0.1, px, py, r);
-    g.addColorStop(0, '#1e68c4'); g.addColorStop(1, 'rgba(7,41,94,0)');
-    x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, Math.PI * 2); x.fill();
-  });
-  x.restore();
-  const X = (lon: number) => ((lon + 180) / 360) * W, Y = (lat: number) => ((90 - lat) / 180) * H;
-  const land: [string, number[][]][] = [
-    ['#4d6936', [[37, -6], [36, 10], [32, 32], [22, 37], [12, 44], [11, 51], [2, 45], [-11, 40], [-25, 35], [-34, 26], [-34, 18], [-22, 14], [-6, 12], [4, 9], [5, 1], [4, -8], [14, -17], [21, -17], [28, -13]]],
-    ['#486332', [[-12, 49], [-16, 50], [-25, 47], [-25, 44], [-17, 44]]],
-    ['#3c5c30', [[36, -9], [43, -9], [48, -4], [51, 2], [54, 8], [58, 10], [62, 5], [70, 20], [70, 30], [65, 42], [55, 45], [46, 38], [45, 28], [40, 26], [38, 22], [41, 16], [44, 12], [43, 5], [37, -1]]],
-    ['#3d5c32', [[50, -5], [58, -5], [58, -2], [51, 1]]],
-    ['#dbeafe', [[60, -44], [68, -53], [77, -68], [82, -35], [76, -19], [68, -28]]],
-    ['#466332', [[42, 28], [55, 42], [68, 55], [73, 80], [75, 110], [70, 145], [65, 175], [58, 162], [50, 142], [40, 132], [35, 129], [30, 122], [22, 114], [16, 108], [10, 105], [13, 101], [2, 103], [6, 99], [16, 97], [22, 91], [20, 86], [13, 80], [8, 77], [15, 74], [22, 69], [25, 62], [27, 56], [30, 48], [34, 36], [37, 35], [41, 29]]],
-    ['#3d5c32', [[9.5, 80], [7.5, 81.8], [6, 80.5], [7.5, 79.8]]],
-    ['#3d5c32', [[31, 131], [35, 136], [40, 141], [44, 145], [43, 141], [37, 137], [33, 131]]],
-    ['#315229', [[5, 95], [-5, 105], [-3, 106], [4, 98]]], ['#315229', [[6, 116], [1, 118], [-3, 115], [-2, 109], [3, 111]]],
-    ['#315229', [[-6, 106], [-8, 114], [-7, 114], [-6, 106]]], ['#315229', [[18, 120], [14, 122], [7, 126], [7, 124], [14, 120]]],
-    ['#8f643b', [[-12, 131], [-12, 136], [-16, 138], [-11, 142], [-20, 149], [-28, 153], [-37, 150], [-38, 141], [-34, 135], [-32, 126], [-35, 116], [-22, 114], [-15, 124]]],
-    ['#3d5c32', [[-35, 174], [-41, 175], [-46, 168], [-42, 171]]],
-    ['#466332', [[70, -162], [71, -135], [68, -110], [72, -85], [62, -78], [58, -63], [47, -54], [44, -65], [40, -74], [30, -81], [25, -80], [29, -84], [29, -95], [20, -96], [15, -84], [9, -79], [16, -93], [22, -106], [31, -114], [34, -118], [48, -124], [58, -137], [60, -148], [62, -165]]],
-    ['#3b5c2e', [[11, -74], [9, -61], [2, -50], [-6, -35], [-15, -39], [-23, -43], [-34, -53], [-42, -63], [-54, -68], [-52, -74], [-40, -73], [-20, -70], [-5, -81], [3, -77]]],
-    ['#e2e8f0', [[-72, -180], [-70, -120], [-74, -60], [-70, 0], [-68, 60], [-71, 120], [-74, 180], [-90, 180], [-90, -180]]],
-  ];
-  land.forEach(([col, pts]) => {
-    x.beginPath(); b.beginPath();
-    pts.forEach(([la, lo], i) => { const px = X(lo), py = Y(la); i ? (x.lineTo(px, py), b.lineTo(px / 2, py / 2)) : (x.moveTo(px, py), b.moveTo(px / 2, py / 2)); });
-    x.closePath(); b.closePath();
-    x.fillStyle = col; x.fill(); x.strokeStyle = 'rgba(148,197,255,.28)'; x.lineWidth = 1.2; x.stroke();
-    b.fillStyle = '#555'; b.fill();
-  });
-  [[14, 23, 165, 68, 'rgba(196,157,98,.86)'], [46, 23, 75, 52, 'rgba(201,162,104,.86)'], [66, 41, 110, 55, 'rgba(166,138,92,.74)'], [98, 41, 120, 48, 'rgba(176,147,98,.76)'],
-    [86, 33, 95, 32, 'rgba(241,245,249,.9)'], [105, 66, 260, 42, 'rgba(226,232,240,.84)'], [79, 21, 52, 62, 'rgba(54,96,42,.8)'], [-61, -6, 95, 65, 'rgba(29,74,32,.84)'],
-    [22, -1, 75, 52, 'rgba(32,79,34,.82)'], [133, -24, 88, 46, 'rgba(186,116,63,.84)'], [-110, 35, 72, 45, 'rgba(181,143,94,.74)']].forEach(([lon, lat, rx, ry, col]) => {
-    x.save(); x.translate(X(lon as number), Y(lat as number)); x.scale(1, (ry as number) / (rx as number));
-    const g = x.createRadialGradient(0, 0, (rx as number) * 0.12, 0, 0, rx as number);
-    g.addColorStop(0, col as string); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.beginPath(); x.arc(0, 0, rx as number, 0, Math.PI * 2); x.fill(); x.restore();
-  });
-  b.fillStyle = '#fff';
-  ([[86, 32, 45, 14], [-70, -22, 10, 65], [-114, 44, 16, 52]] as const).forEach(([lo, la, rx, ry]) => { b.beginPath(); b.ellipse(X(lo) / 2, Y(la) / 2, rx, ry, 0, 0, Math.PI * 2); b.fill(); });
-  for (let i = 0; i < 4500; i++) { x.fillStyle = i % 3 ? 'rgba(0,0,0,.048)' : 'rgba(255,255,255,.032)'; x.fillRect(Math.random() * W, Math.random() * H, 2.5, 1.5); }
-  x.save(); x.strokeStyle = 'rgba(255,255,255,.14)';
-  for (let i = 0; i < 44; i++) {
-    const sx = Math.random() * W, sy = 120 + Math.random() * (H - 240);
-    x.lineWidth = 2 + Math.random() * 6; x.beginPath(); x.moveTo(sx, sy); x.bezierCurveTo(sx + 80, sy - 18, sx + 160, sy + 22, sx + 250, sy - 6); x.stroke();
-  }
-  x.restore();
-  const map = new THREE.CanvasTexture(c); map.anisotropy = 8;
-  return (textureCache = { map, bump: new THREE.CanvasTexture(bc) });
+
+  // A quiet ocean fallback is shown until the NASA image finishes loading.
+  const placeholder = document.createElement('canvas');
+  placeholder.width = 4;
+  placeholder.height = 2;
+  const ctx = placeholder.getContext('2d')!;
+  const ocean = ctx.createLinearGradient(0, 0, 0, 2);
+  ocean.addColorStop(0, '#102b4b');
+  ocean.addColorStop(0.5, '#071f3d');
+  ocean.addColorStop(1, '#102b4b');
+  ctx.fillStyle = ocean;
+  ctx.fillRect(0, 0, 4, 2);
+
+  const map = new THREE.CanvasTexture(placeholder);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.anisotropy = 8;
+  map.generateMipmaps = true;
+
+  const cache = (textureCache = { map });
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin('anonymous');
+
+  const applyImage = (loaded: THREE.Texture) => {
+    const source = loaded.image as HTMLImageElement;
+    // Keep high detail while capping GPU texture memory on mid-range laptops.
+    const maxWidth = 4096;
+    const scale = Math.min(1, maxWidth / source.width);
+    if (scale < 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(source.width * scale);
+      canvas.height = Math.round(source.height * scale);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Could not prepare NASA Earth texture.');
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+      map.image = canvas;
+    } else {
+      map.image = source;
+    }
+    map.needsUpdate = true;
+    loaded.dispose();
+  };
+
+  loader.load(
+    NASA_EARTH_TEXTURE,
+    applyImage,
+    undefined,
+    () => loader.load(
+      NASA_EARTH_FALLBACK,
+      applyImage,
+      undefined,
+      () => console.warn('NASA Earth imagery could not be loaded; showing the low-bandwidth ocean fallback.'),
+    ),
+  );
+
+  return cache;
 }
 
 function stars(count: number, spread: number) {
@@ -105,10 +107,31 @@ function stars(count: number, spread: number) {
 }
 
 function atmosphere() {
-  return new THREE.Mesh(new THREE.SphereGeometry(1.055, 64, 64), new THREE.ShaderMaterial({
-    vertexShader: 'varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    fragmentShader: 'varying vec3 vN;void main(){float i=pow(0.66-dot(vN,vec3(0.0,0.0,1.0)),3.2);gl_FragColor=vec4(0.22,0.74,0.97,1.0)*i*1.35;}',
-    blending: THREE.AdditiveBlending, side: THREE.BackSide, transparent: true, depthWrite: false,
+  return new THREE.Mesh(new THREE.SphereGeometry(1.065, 128, 128), new THREE.ShaderMaterial({
+    vertexShader: \`
+      varying vec3 vNormal;
+      varying vec3 vViewDirection;
+      void main() {
+        vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vViewDirection = normalize(-viewPosition.xyz);
+        gl_Position = projectionMatrix * viewPosition;
+      }
+    \`,
+    fragmentShader: \`
+      varying vec3 vNormal;
+      varying vec3 vViewDirection;
+      void main() {
+        float facing = max(dot(normalize(vNormal), normalize(vViewDirection)), 0.0);
+        float rim = pow(1.0 - facing, 2.8);
+        vec3 atmosphereColor = mix(vec3(0.10, 0.34, 0.72), vec3(0.28, 0.68, 1.0), rim);
+        gl_FragColor = vec4(atmosphereColor, rim * 0.72);
+      }
+    \`,
+    blending: THREE.AdditiveBlending,
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
   }));
 }
 
@@ -140,10 +163,17 @@ export function Globe({ pins, mode = 'full', region = 'global', focus = null, on
     renderer.domElement.setAttribute('aria-label', label);
     renderer.domElement.style.cssText = `width:100%;height:100%;cursor:${full ? 'grab' : 'grab'}`;
     const sky = stars(full ? 3200 : 1800, full ? 52 : 35); scene.add(sky);
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.88 * PI_LIGHT));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.95 * PI_LIGHT); sun.position.set(4, 3, 5); scene.add(sun);
+    scene.add(new THREE.AmbientLight(0xdbeafe, 0.62 * PI_LIGHT));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.9 * PI_LIGHT); sun.position.set(4, 3, 5); scene.add(sun);
     const group = new THREE.Group(); scene.add(group);
-    group.add(new THREE.Mesh(new THREE.SphereGeometry(1, 64, 64), new THREE.MeshPhongMaterial({ map: tex.map, bumpMap: tex.bump, bumpScale: 0.018, specular: new THREE.Color(0x1e3a8a), shininess: 20 })));
+    group.add(new THREE.Mesh(
+      new THREE.SphereGeometry(1, 192, 192),
+      new THREE.MeshPhongMaterial({
+        map: tex.map,
+        specular: new THREE.Color(0x10253f),
+        shininess: 12,
+      }),
+    ));
     const earth = group.children[0] as THREE.Mesh;
     scene.add(atmosphere());
     const pinGroup = new THREE.Group(); group.add(pinGroup);

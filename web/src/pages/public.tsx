@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { isPreview } from '../backend';
 import { BixuAvatar, ErrorBox, Spectrum, Badge } from '../ui';
+import { Globe } from '../globe';
 import { SEED } from '../../../shared/seed';
 import { corpusIdf, ideaText, projectText, rankMatches } from '../../../shared/match';
 import { localEmbed } from '../../../shared/text';
@@ -84,40 +85,7 @@ export function Landing() {
           <div className="hero-art" aria-hidden="true">
             <div className="hero-orbit" /><div className="hero-orbit hero-orbit--inner" />
             <div className="hero-globe">
-              <svg viewBox="0 0 440 440" role="presentation">
-                <defs>
-                  <clipPath id="hero-globe-clip"><circle cx="220" cy="220" r="162" /></clipPath>
-                  <radialGradient id="hero-ocean" cx="34%" cy="25%" r="78%">
-                    <stop offset="0%" stopColor="#164d83" /><stop offset="48%" stopColor="#0b3970" /><stop offset="100%" stopColor="#071a39" />
-                  </radialGradient>
-                  <radialGradient id="hero-globe-shine" cx="28%" cy="19%" r="77%">
-                    <stop offset="0%" stopColor="#ffffff" stopOpacity=".23" /><stop offset="52%" stopColor="#58d8f0" stopOpacity=".035" /><stop offset="100%" stopColor="#020713" stopOpacity=".58" />
-                  </radialGradient>
-                  <linearGradient id="hero-land" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#b0e58a" /><stop offset="55%" stopColor="#5eaa61" /><stop offset="100%" stopColor="#2e775c" />
-                  </linearGradient>
-                  <filter id="hero-glow"><feGaussianBlur stdDeviation="10" /></filter>
-                </defs>
-                <circle cx="220" cy="220" r="177" fill="#26b9d2" opacity=".09" filter="url(#hero-glow)" />
-                <circle cx="220" cy="220" r="162" fill="url(#hero-ocean)" stroke="#54d7e8" strokeOpacity=".52" strokeWidth="1.5" />
-                <g clipPath="url(#hero-globe-clip)">
-                  <path d="M77 127 L102 100 126 91 151 103 168 92 188 104 197 125 182 138 181 157 157 163 149 184 127 188 114 211 96 201 87 178 70 159Z" fill="url(#hero-land)" stroke="#a5e3a0" strokeOpacity=".42" strokeWidth="1.2" />
-                  <path d="M184 73 L213 58 244 67 263 82 282 82 296 99 323 103 344 126 326 142 302 139 294 157 269 158 255 178 234 171 218 153 198 147 190 126 171 116Z" fill="url(#hero-land)" stroke="#a5e3a0" strokeOpacity=".42" strokeWidth="1.2" />
-                  <path d="M211 166 L234 165 252 184 258 209 246 233 238 258 218 280 207 306 188 291 181 265 168 239 173 214 184 190Z" fill="url(#hero-land)" stroke="#a5e3a0" strokeOpacity=".42" strokeWidth="1.2" />
-                  <path d="M286 253 L316 241 348 248 369 269 355 290 327 299 309 321 281 317 263 295Z" fill="url(#hero-land)" stroke="#a5e3a0" strokeOpacity=".42" strokeWidth="1.2" />
-                  <path d="M71 253 L99 244 118 264 111 288 89 302 70 283Z" fill="#397f62" stroke="#a5e3a0" strokeOpacity=".28" />
-                  <path d="M323 172 L344 167 358 181 348 201 329 197Z" fill="#78bd70" stroke="#a5e3a0" strokeOpacity=".28" />
-                  <g fill="none" stroke="#87d8e8" strokeOpacity=".28" strokeWidth="1.4">
-                    <ellipse cx="220" cy="220" rx="160" ry="61" /><ellipse cx="220" cy="220" rx="160" ry="112" />
-                    <path d="M220 57 C145 130 145 310 220 383" /><path d="M220 57 C295 130 295 310 220 383" /><path d="M61 220 H379" />
-                  </g>
-                  <circle cx="220" cy="220" r="162" fill="url(#hero-globe-shine)" />
-                </g>
-                <circle cx="220" cy="220" r="162" fill="none" stroke="#89ecf2" strokeOpacity=".32" />
-              </svg>
-              <span className="absolute left-[54%] top-[35%] size-3 rounded-full border-2 border-cyan-100 bg-cyan-400 shadow-[0_0_0_7px_rgba(34,211,238,.17),0_0_28px_rgba(34,211,238,.95)]" />
-              <span className="absolute left-[39%] top-[49%] size-3 rounded-full border-2 border-rose-100 bg-rose-400 shadow-[0_0_0_7px_rgba(251,113,133,.16),0_0_28px_rgba(251,113,133,.9)]" />
-              <span className="absolute left-[64%] top-[57%] size-3 rounded-full border-2 border-emerald-100 bg-emerald-400 shadow-[0_0_0_7px_rgba(52,211,153,.16),0_0_28px_rgba(52,211,153,.9)]" />
+              <Globe pins={[]} mode="mini" label="NASA satellite Earth preview" />
             </div>
             <div className="hero-float-card hero-float-card--top">
               <p className="hero-float-label">IDEA MATCHING SIGNAL</p>
