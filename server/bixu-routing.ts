@@ -88,7 +88,7 @@ export function detectBixuTask(message: string): BixuTask {
   if (/\b(last hour|last-minute|deadline|hours? left|minutes? left|sprint plan|sprint planning|24[- ]hour|48[- ]hour|mvp plan|build plan|divide (the )?work|team task allocation)\b/.test(text)) return 'sprint_planning';
   if (/\b(pitch|rehears|stage presentation|opening statement|elevator pitch|mock judge|judge questions)\b/.test(text)) return 'pitch_coaching';
   if (/\b(brainstorm|brainstorming|idea|ideas|ideate|what should i build|suggest (a |some )?(project|ideas?)|project concepts|problem to solve)\b/.test(text)) return 'brainstorming';
-  if (/^(hi|hey|hello|yo|good morning|good afternoon|good evening|thanks|thank you|ok|okay|hmm|sup)[!.?,\s]*$/.test(text)) return 'casual_chat';
+  if (/^(hi|hey|hello|yo|good morning|good afternoon|good evening|thanks|thank you|ok|okay|hmm|sup)(?:\s+bixu)?[!.?,\s]*$/.test(text)) return 'casual_chat';
   return 'general';
 }
 
