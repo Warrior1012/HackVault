@@ -51,7 +51,7 @@ test('Bixu fails over through Gemini, Groq, Mistral, NVIDIA, OpenRouter, then ru
   Object.assign(process.env, {
     GEMINI_API_KEY: 'test-gemini-key',
     GEMINI_TEXT_MODEL: 'primary-model',
-    GEMINI_FALLBACK_TEXT_MODEL: 'gemini-3.5-flash',
+    GEMINI_FALLBACK_TEXT_MODEL: 'gemini-3.6-flash',
     GEMINI_BASE_URL: rootUrl(geminiServer),
     GROQ_API_KEY: 'test-groq-key',
     GROQ_BIXU_MODEL: 'openai/gpt-oss-120b',
@@ -80,9 +80,9 @@ test('Bixu fails over through Gemini, Groq, Mistral, NVIDIA, OpenRouter, then ru
     const gemini = await ask();
     assert.equal(gemini.status, 200);
     assert.equal(gemini.body.mode, 'gemini');
-    assert.equal(gemini.body.model, 'gemini-3.5-flash');
+    assert.equal(gemini.body.model, 'gemini-3.6-flash');
     assert.ok(geminiModels.includes('primary-model'));
-    assert.ok(geminiModels.includes('gemini-3.5-flash'));
+    assert.ok(geminiModels.includes('gemini-3.6-flash'));
 
     geminiDown = true;
     const groq = await ask();
