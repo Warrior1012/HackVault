@@ -64,17 +64,13 @@ function earthTextures() {
     // Keep high detail while capping GPU texture memory on mid-range laptops.
     const maxWidth = 4096;
     const scale = Math.min(1, maxWidth / source.width);
-    if (scale < 1) {
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(source.width * scale);
-      canvas.height = Math.round(source.height * scale);
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Could not prepare NASA Earth texture.');
-      context.drawImage(source, 0, 0, canvas.width, canvas.height);
-      map.image = canvas;
-    } else {
-      map.image = source;
-    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(source.width * scale);
+    canvas.height = Math.round(source.height * scale);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Could not prepare NASA Earth texture.');
+    context.drawImage(source, 0, 0, canvas.width, canvas.height);
+    map.image = canvas;
     map.needsUpdate = true;
     loaded.dispose();
   };
