@@ -20,7 +20,7 @@ test('Bixu uses only Gemini, Groq Free-plan and OpenRouter :free before rules', 
     const match = req.url?.match(/\/models\/([^:]+):generateContent/);
     const model = match?.[1] ?? 'unknown';
     geminiModels.push(model);
-    if (model === 'primary-model' || geminiDown) {
+    if (model === 'gemini-3.8-flash' || geminiDown) {
       res.writeHead(503, { 'content-type': 'application/json' });
       return void res.end(JSON.stringify({ error: { message: 'temporarily unavailable', status: 'UNAVAILABLE' } }));
     }
@@ -46,7 +46,7 @@ test('Bixu uses only Gemini, Groq Free-plan and OpenRouter :free before rules', 
   const baseUrl = (server: Server) => rootUrl(server) + '/v1';
   Object.assign(process.env, {
     GEMINI_API_KEY: 'test-gemini-key',
-    GEMINI_TEXT_MODEL: 'primary-model',
+    GEMINI_TEXT_MODEL: 'gemini-3.8-flash',
     GEMINI_FALLBACK_TEXT_MODEL: 'gemini-3.5-flash-lite',
     GEMINI_BASE_URL: rootUrl(geminiServer),
     GROQ_API_KEY: 'test-groq-key',
@@ -71,7 +71,7 @@ test('Bixu uses only Gemini, Groq Free-plan and OpenRouter :free before rules', 
     assert.equal(gemini.status, 200);
     assert.equal(gemini.body.mode, 'gemini');
     assert.equal(gemini.body.model, 'gemini-3.5-flash-lite');
-    assert.ok(geminiModels.includes('primary-model'));
+    assert.ok(geminiModels.includes('gemini-3.8-flash'));
     assert.ok(geminiModels.includes('gemini-3.5-flash-lite'));
 
     geminiDown = true;
