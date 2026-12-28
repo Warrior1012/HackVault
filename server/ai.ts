@@ -111,28 +111,74 @@ export async function geminiBixu(input: BixuInput): Promise<{ reply: BixuReply; 
   throw new Error('All configured Gemini models failed. ' + failures.join(' | '));
 }
 
-export async function groqBixu(input: BixuInput): Promise<BixuReply> {
-  if (!config.groqKey) throw new Error('GROQ_API_KEY is not configured');
-  const baseUrl = config.groqBaseUrl.replace(/\/+$/, '');
+export type BixuCompatibleProvider = 'groq' | 'nvidia' | 'openrouter' | 'mistral';
+
+type CompatibleProviderConfig = {
+  key: string;
+  baseUrl: string;
+  model: string;
+};
+
+function compatibleProviderConfig(provider: BixuCompatibleProvider): CompatibleProviderConfig {
+  switch (provider) {
+    case 'groq':
+      return { key: config.groqKey, baseUrl: config.groqBaseUrl, model: config.groqModel };
+    case 'nvidia':
+      return { key: config.nvidiaKey, baseUrl: config.nvidiaBaseUrl, model: config.nvidiaModel };
+    case 'openrouter':
+      return { key: config.openRouterKey, baseUrl: config.openRouterBaseUrl, model: config.openRouterModel };
+    case 'mistral':
+      return { key: config.mistralKey, baseUrl: config.mistralBaseUrl, model: config.mistralModel };
+  }
+}
+
+/** Shared, schema-validated Chat Completions adapter for providers with OpenAI-compatible APIs. */
+export async function compatibleBixu(
+  input: BixuInput,
+  provider: BixuCompatibleProvider,
+): Promise<BixuReply> {
+  const settings = compatibleProviderConfig(provider);
+  if (!settings.key) throw new Error(provider.toUpperCase() + ' API key is not configured');
+  const baseUrl = settings.baseUrl.replace(/\/+$/, '');
+  const headers: Record<string, string> = {
+    Authorization: 'Bearer ' + settings.key,
+    'Content-Type': 'application/json',
+  };
+  if (provider === 'openrouter') {
+    headers['HTTP-Referer'] = 'https://hackvault-seven.vercel.app';
+    headers['X-Title'] = 'HackVault';
+  }
   const response = await fetch(baseUrl + '/chat/completions', {
     method: 'POST',
-    headers: { Authorization: 'Bearer ' + config.groqKey, 'Content-Type': 'application/json' },
-    signal: AbortSignal.timeout(12_000),
+    headers,
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
-      model: config.groqModel,
+      model: settings.model,
       messages: [
         { role: 'system', content: bixuSystemInstruction },
         { role: 'user', content: JSON.stringify(input) },
       ],
       response_format: { type: 'json_object' },
-      max_completion_tokens: 1800,
+      max_tokens: 2000,
+      ...(provider === 'nvidia' ? { temperature: 1, top_p: 0.95 } : {}),
     }),
   });
-  if (!response.ok) throw new Error('Groq HTTP ' + response.status + ': ' + (await response.text()).slice(0, 500));
-  const payload = await response.json() as { choices?: { message?: { content?: string | null } }[] };
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) throw new Error('Groq returned an empty Bixu response');
+  if (!response.ok) {
+    throw new Error(provider.toUpperCase() + ' HTTP ' + response.status + ': ' + (await response.text()).slice(0, 500));
+  }
+  const payload = await response.json() as {
+    choices?: { message?: { content?: string | Array<{ text?: string }> | null } }[];
+  };
+  const rawContent = payload.choices?.[0]?.message?.content;
+  const content = Array.isArray(rawContent)
+    ? rawContent.map((part) => part.text ?? '').join('\\n')
+    : rawContent;
+  if (!content) throw new Error(provider.toUpperCase() + ' returned an empty Bixu response');
   return normaliseBixuReply(content, input);
+}
+
+export async function groqBixu(input: BixuInput): Promise<BixuReply> {
+  return compatibleBixu(input, 'groq');
 }
 
 const extractionField = z.object({ value: z.string().max(3000), evidence: z.string().max(500) });
