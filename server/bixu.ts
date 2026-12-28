@@ -160,7 +160,6 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
     let model = 'built-in rules';
     let notice: string | undefined;
     let reply: BixuReply | undefined;
-    const failedProviders: string[] = [];
 
     for (const provider of orderedProviders) {
       try {
@@ -179,7 +178,6 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
         break;
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
-        failedProviders.push(provider);
         console.error('Bixu provider ' + provider + ' failed:', detail.slice(0, 700));
       }
     }
