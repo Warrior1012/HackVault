@@ -11,7 +11,7 @@ process.env.NVIDIA_API_KEY = '';
 process.env.FIREBASE_PROJECT_ID = '';
 
 test('PPTX/PDF generation round-trips through safe parsers and rehearsal metrics stay non-diagnostic', async () => {
-  const { buildPptx, buildPdf, inspectPresentation, analyseRehearsal } = await import('../server/bixu-presentation');
+  const { buildPptx, buildPdf, buildSlidesPdf, inspectPresentation, analyseRehearsal, generateFreshDeck } = await import('../server/bixu-presentation');
   const pptx = buildPptx('Campus Impact', [
     { title: 'The problem', bullets: ['Food waste happens daily', 'Local shelters lack reliable pickup'] },
     { title: 'The solution', bullets: ['Predict surplus', 'Coordinate verified collection'] },
@@ -31,6 +31,22 @@ test('PPTX/PDF generation round-trips through safe parsers and rehearsal metrics
   const pdfParsed = inspectPresentation('bixu-review.pdf', pdf);
   assert.equal(pdfParsed.type, 'pdf');
   assert.match(pdfParsed.extractedText, /A practical presentation review/);
+
+  const slidesPdf = buildSlidesPdf('Campus Impact', [
+    { title: 'The problem', bullets: ['Food waste happens daily', 'Local shelters need reliable pickup'] },
+    { title: 'The solution', bullets: ['Coordinate verified collection', 'Measure actual outcomes'] },
+  ]);
+  assert.equal(slidesPdf.subarray(0, 5).toString('ascii'), '%PDF-');
+  const slidePdfParsed = inspectPresentation('campus-impact.pdf', slidesPdf);
+  assert.equal(slidePdfParsed.slideCount, 2);
+  assert.match(slidePdfParsed.extractedText, /Food waste happens daily/);
+
+  const fresh = await generateFreshDeck({
+    title: 'Campus Impact', brief: 'A project that helps campus cafeterias coordinate safe surplus food donations with verified community partners. The pilot will start with two cafeterias and measure accepted pickups.', audience: 'Hackathon judges', slideCount: 7, durationMinutes: 5, style: 'modern',
+  });
+  assert.equal(fresh.provider, 'rules');
+  assert.equal(fresh.deck.slides.length, 7);
+  assert.match(fresh.notice, /structured starter deck/i);
 
   const metrics = analyseRehearsal('Um, this is basically my project. We help students find food.', 30);
   assert.equal(metrics.wordsPerMinute, 22);
@@ -69,6 +85,25 @@ test('Bixu presentation workspace stores documents privately, exports files and 
     const redesigned = await t.call('POST', '/bixu/presentation/documents/' + documentId + '/generate', owner, { format: 'pptx' });
     assert.equal(redesigned.status, 201);
     assert.equal((await t.call('GET', '/bixu/presentation/documents', owner)).body.length, 4);
+
+    const noConsent = await t.call('POST', '/bixu/presentation/generate', owner, {
+      consent: false, title: 'Campus Impact',
+      brief: 'A project that helps campus cafeterias coordinate safe surplus food donations with verified community partners.',
+      audience: 'Hackathon judges', slideCount: 8, durationMinutes: 5, style: 'modern',
+    });
+    assert.equal(noConsent.status, 400);
+
+    const newDeck = await t.call('POST', '/bixu/presentation/generate', owner, {
+      consent: true, title: 'Campus Impact',
+      brief: 'A project that helps campus cafeterias coordinate safe surplus food donations with verified community partners. The pilot starts with two cafeterias and will measure accepted pickups and reliable delivery.',
+      audience: 'Hackathon judges', slideCount: 6, durationMinutes: 5, style: 'modern',
+    });
+    assert.equal(newDeck.status, 201);
+    assert.equal(newDeck.body.files.length, 3);
+    assert.equal(newDeck.body.provider, 'rules');
+    assert.equal((await t.call('GET', '/bixu/presentation/documents/' + newDeck.body.files[0].id + '/download', owner)).status, 200);
+    assert.equal((await t.call('GET', '/bixu/presentation/documents/' + newDeck.body.files[1].id + '/download', other)).status, 404);
+    assert.equal((await t.call('GET', '/bixu/presentation/documents', owner)).body.length, 7);
 
     const denied = await t.call('POST', '/bixu/presentation/rehearsal', owner, {
       consent: false, transcript: 'A short presentation rehearsal transcript.', durationSeconds: 30,
