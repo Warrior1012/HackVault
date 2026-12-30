@@ -89,7 +89,7 @@ const ROMAN_HINDI_MARKERS = new Set([
   'bhai', 'yaar', 'acha', 'achha', 'theek', 'thik', 'karna', 'karo',
   'krna', 'krdo', 'krde', 'dikhao', 'dikha', 'likho', 'likh', 'bhejo',
   'puchenge', 'pucho', 'mera', 'meri', 'mere', 'mein', 'me', 'ke', 'ki',
-  'ka', 'ko', 'se', 'aur', 'ab', 'ek', 'de', 'do', 'dede', 'dedo',
+  'dede', 'dedo',
 ]);
 
 /** Detects the language of the latest user message without requiring a language command. */
@@ -103,7 +103,7 @@ export function detectBixuLanguage(message: string): BixuLanguage {
   if (devanagariCount > 0) {
     return markerCount > 0 && latinCount > devanagariCount ? 'hinglish' : 'hindi';
   }
-  if (markerCount >= 2 || words.some((word) => /^(mujhe|mereko|btao|batao|samjhao|banao|kaise|kyun|nahi|chahiye|bhai|yaar|acha|achha)$/.test(word))) {
+  if (markerCount >= 2 || words.some((word) => /^(mujhe|mereko|btao|batao|samjhao|banao|kaise|kya|kyun|hai|hain|nahi|chahiye|bhai|yaar|acha|achha)$/.test(word))) {
     return 'hinglish';
   }
   return 'english';
