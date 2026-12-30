@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectBixuTask, routeForBixuTask } from '../server/bixu-routing';
+import { detectBixuLanguage, detectBixuTask, expandBixuSearchText, routeForBixuTask } from '../server/bixu-routing';
 
 test('intent detection classifies common Bixu tasks deterministically',()=>{
   assert.equal(detectBixuTask('Hi Bixu'),'casual_chat');
@@ -30,4 +30,41 @@ test('task routes choose specialist models and NVIDIA stays demo-only',()=>{
   assert.deepEqual(docsWithNvidia[1],{provider:'gemini',model:'gemini-3.5-flash-lite'});
   assert.equal(routeForBixuTask('casual_chat',true).some(x=>x.provider==='nvidia'),false);
   assert.equal(routeForBixuTask('design_ux',true).some(x=>x.provider==='nvidia'),false);
+});
+
+
+test('Roman Hindi and Hinglish requests map to the right task without fixed syntax',()=>{
+  assert.equal(detectBixuTask('bhai mujhe climate hackathon ke liye 5 ideas de'),'brainstorming');
+  assert.equal(detectBixuTask('mere idea ki kami aur weakness bata'),'deep_reasoning');
+  assert.equal(detectBixuTask('judge kya puchenge'),'pitch_coaching');
+  assert.equal(detectBixuTask('iska ppt bana de'),'pdf_content');
+  assert.equal(detectBixuTask('UI ka design bana ke de'),'design_ux');
+  assert.equal(detectBixuTask('2 ghante bache hain; kal tak MVP plan bana'),'sprint_planning');
+  assert.equal(detectBixuTask('meri app ka business model check kar'),'business_strategy');
+  assert.equal(detectBixuTask('mujhe ek presenation bna de'),'pdf_content');
+});
+
+test('language detection distinguishes English, Roman Hindi and Devanagari Hindi',()=>{
+  assert.equal(detectBixuLanguage('Can you help me make a pitch deck?'),'english');
+  assert.equal(detectBixuLanguage('bhai mujhe ek PPT bana ke do'),'hinglish');
+  assert.equal(detectBixuLanguage('मुझे एक PPT बना दो'),'hindi');
+});
+
+test('short follow-ups inherit the previous task and search context',()=>{
+  const history = [{ role: 'user' as const, content: 'Brainstorm ideas for a climate hackathon' }];
+  assert.equal(detectBixuTask('aur detail mein samjha de', history),'brainstorming');
+  const search = expandBixuSearchText('aur detail mein bata', history);
+  assert.match(search,/climate/);
+  assert.match(search,/hackathon/);
+});
+
+
+test('common Hindi-script task phrases are recognized too',()=>{
+  assert.equal(detectBixuTask('मुझे पाँच आइडिया बताओ'),'brainstorming');
+  assert.equal(detectBixuTask('मेरे आइडिया की कमियां बताओ'),'deep_reasoning');
+  assert.equal(detectBixuTask('मेरी PPT बना दो'),'pdf_content');
+});
+
+test('ordinary English wording is not misclassified as Hinglish',()=>{
+  assert.equal(detectBixuLanguage('Please do me a favour and explain this'),'english');
 });
