@@ -64,3 +64,7 @@ test('common Hindi-script task phrases are recognized too',()=>{
   assert.equal(detectBixuTask('मेरे आइडिया की कमियां बताओ'),'deep_reasoning');
   assert.equal(detectBixuTask('मेरी PPT बना दो'),'pdf_content');
 });
+
+test('ordinary English wording is not misclassified as Hinglish',()=>{
+  assert.equal(detectBixuLanguage('Please do me a favour and explain this'),'english');
+});
