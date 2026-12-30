@@ -161,12 +161,29 @@ function detectTaskFromText(text: string): BixuTask {
   return 'general';
 }
 
+function detectDevanagariTask(message: string): BixuTask {
+  const text = message.normalize('NFKC').toLowerCase();
+  if (/नियम|नियमावली|दिशानिर्देश|मूल्यांकन मानदंड|पात्रता|दस्तावेज|दस्तावेज़|फ़ाइल|फाइल/.test(text)
+    && /पढ़|समझ|सारांश|संक्षेप|विश्लेषण|समीक्षा|जांच|बताओ/.test(text)) return 'long_document';
+  if (/पीडीएफ|पीपीटी|प्रेजेंटेशन|प्रस्तुति|स्लाइड|डेक/.test(text)) return 'pdf_content';
+  if (/कमियां|कमियाँ|कमज़ोरियां|कमजोरियां|खामियां|खामियाँ|गलतियां|गलतियाँ|जोखिम|दिक्कत|आलोचना|कमजोर/.test(text)) return 'deep_reasoning';
+  if (/डिजाइन|डिज़ाइन|यूआई|यूएक्स|वायरफ्रेम|लेआउट|यूजर जर्नी/.test(text)) return 'design_ux';
+  if (/बिजनेस मॉडल|व्यापार मॉडल|कमाई|कीमत|बाजार|बाज़ार|प्रतिस्पर्धी|मार्केट/.test(text)) return 'business_strategy';
+  if (/(घंटे|घंटा|मिनट|डेडलाइन|समय).*(प्लान|योजना|काम बांट|एमवीपी)|(प्लान|योजना).*(घंटे|मिनट|डेडलाइन)/.test(text)) return 'sprint_planning';
+  if (/पिच|जज|निर्णायक|सवाल|प्रश्न|रिहर्सल|डेमो/.test(text)) return 'pitch_coaching';
+  if (/आइडिया|विचार|सुझाव|क्या बनाऊं|क्या बनाना चाहिए/.test(text)) return 'brainstorming';
+  if (/^(नमस्ते|नमस्कार|धन्यवाद|शुक्रिया|ठीक है)[।.!?,\\s]*$/.test(text)) return 'casual_chat';
+  return 'general';
+}
+
 function isContextualFollowUp(text: string): boolean {
   return text.length <= 180 && /^(and|also|more|continue|same|this|that|it|these|those|isko|iss|ye|aur|ab|haan|han|yes|ok|okay|thoda|shorter|longer|detail|explain|elaborate|rewrite|improve|expand|change|add|remove|make it|what about|then|next|bhi)\b/.test(text);
 }
 
 /** Uses recent user context for short follow-ups such as "isko short kar do" or "aur detail?". */
 export function detectBixuTask(message: string, history: BixuHistoryTurn[] = []): BixuTask {
+  const devanagariTask = detectDevanagariTask(message);
+  if (devanagariTask !== 'general') return devanagariTask;
   const text = normalizeBixuIntentText(message);
   const current = detectTaskFromText(text);
   if (current !== 'general' || !isContextualFollowUp(text)) return current;
