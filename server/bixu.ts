@@ -5,7 +5,7 @@ import type { Db } from './db';
 import { config } from './config';
 import { compatibleBixu, geminiBixu, geminiExtractIdea, type BixuCompatibleProvider, type BixuReply } from './ai';
 import { extractProjectText } from './project-inspector';
-import { detectBixuTask, routeForBixuTask } from './bixu-routing';
+import { detectBixuLanguage, detectBixuTask, expandBixuSearchText, normalizeBixuIntentText, routeForBixuTask, type BixuLanguage } from './bixu-routing';
 import { HttpError } from './errors';
 import { rateLimit } from './rate-limit';
 import { bixuPresentationRouter } from './bixu-presentation';
@@ -26,16 +26,45 @@ type ProjectContext = {
   problem: string; features: string[]; tech: string[]; isDemo: boolean; sourceUrl: string | null;
 };
 
-function ruleReply(message: string, projects: ProjectContext[]): BixuReply {
-  const q = message.toLowerCase();
+function ruleReply(message: string, projects: ProjectContext[], language: BixuLanguage): BixuReply {
+  const q = normalizeBixuIntentText(message);
+  const hinglish = language === 'hinglish';
+  const hindi = language === 'hindi';
+  const followUps = hinglish
+    ? ['Isko 60-second pitch mein badlo', 'Realistic 24-hour MVP plan banao', 'Judge-style questions do']
+    : hindi
+      ? ['इसे 60 सेकंड की पिच में बदलें', 'व्यावहारिक 24 घंटे का MVP प्लान बनाएं', 'जज के संभावित सवाल बताएं']
+      : ['Turn this into a 60-second pitch', 'Create a realistic 24-hour MVP plan', 'Give me judge-style questions'];
+
   let answer: string;
   let takeaways: string[] = [];
-  let followUps = ['Turn this into a 60-second pitch', 'Create a realistic 24-hour MVP plan', 'Give me judge-style questions'];
-  if (/ppt|presentation|slides|deck/.test(q)) {
-    answer = 'For a hackathon PPT, tell one clear story instead of filling slides with paragraphs. A strong 8-slide flow is:';
-    takeaways = [
+  if (/\b(ppt|presentation|slides|deck)\b/.test(q)) {
+    answer = hinglish
+      ? 'Hackathon PPT mein ek clear story rakho, paragraphs ka dump nahi. Ye 8-slide flow use kar sakte ho:'
+      : hindi
+        ? 'Hackathon PPT में paragraphs भरने के बजाय एक साफ कहानी रखें। यह 8-slide flow इस्तेमाल कर सकते हैं:'
+        : 'For a hackathon PPT, tell one clear story instead of filling slides with paragraphs. A strong 8-slide flow is:';
+    takeaways = hinglish ? [
+      '1. Title: project name, one-line promise, team aur event.',
+      '2. Problem: kaun struggle karta hai, kab, aur current options kyun fail hote hain.',
+      '3. Solution: product ko ek sentence aur simple diagram mein samjhao.',
+      '4. Demo: 2–3 screenshots ya ek short live flow dikhao.',
+      '5. How it works: architecture, data flow aur actual tech stack.',
+      '6. Differentiation: alternatives se honest comparison aur apna trade-off.',
+      '7. Impact: target users, measurable pilot metric aur limitations.',
+      '8. Team: kisne kya banaya, abhi kya working hai aur next milestone.',
+    ] : hindi ? [
+      '1. शीर्षक: project name, एक-पंक्ति का वादा, team और event.',
+      '2. समस्या: किसे परेशानी है और मौजूदा विकल्प क्यों काम नहीं करते.',
+      '3. समाधान: product को एक वाक्य और सरल diagram में समझाएं.',
+      '4. Demo: 2–3 screenshots या छोटा live flow दिखाएं.',
+      '5. तकनीक: architecture, data flow और वास्तविक tech stack.',
+      '6. अलग पहचान: alternatives से ईमानदार तुलना.',
+      '7. प्रभाव: target users, measurable metric और सीमाएं.',
+      '8. Team: किसने क्या बनाया और अगला milestone क्या है.',
+    ] : [
       '1. Title: project name, one-line promise, team and event.',
-      '2. Problem: who faces it, when, and why current options fail. Use one verified data point only if you have its source.',
+      '2. Problem: who faces it, when, and why current options fail.',
       '3. Solution: show the product in one sentence and one simple diagram.',
       '4. Product demo: 2–3 screenshots or a short live flow. Show the working path, not every screen.',
       '5. How it works: architecture, data flow and the technologies actually used.',
@@ -43,8 +72,12 @@ function ruleReply(message: string, projects: ProjectContext[]): BixuReply {
       '7. Impact and feasibility: target users, measurable pilot metric, constraints and next milestone.',
       '8. Team and ask: who built what, what works today, and what you need next.',
     ];
-  } else if (/winning|winner|idea|ideas|ideathon/.test(q)) {
-    answer = 'I can help you generate competitive directions, but no idea can be guaranteed to win. Start with a specific user and a painful, demonstrable problem. Use these as prompts to validate, not as claims that they are original:';
+  } else if (/\b(winning|winner|idea|ideas|ideathon|brainstorm)\b/.test(q)) {
+    answer = hinglish
+      ? 'Main competitive directions suggest kar sakta hoon, lekin koi idea jeetne ki guarantee nahi hoti. Pehle ek specific user aur uski real problem choose karo. In ideas ko validate karna, originality ka proof mat samajhna:'
+      : hindi
+        ? 'मैं competitive directions सुझा सकता हूँ, लेकिन किसी idea के जीतने की guarantee नहीं होती। पहले एक specific user और उसकी वास्तविक समस्या चुनें। इन ideas को validate करें:'
+        : 'I can help you generate competitive directions, but no idea can be guaranteed to win. Start with a specific user and a painful, demonstrable problem. Use these as prompts to validate, not as claims that they are original:';
     const ideas = /climate|environment|sustain|energy|water|waste/.test(q)
       ? [
           'Campus food-waste exchange: predict surplus windows and coordinate verified pickup between cafeterias and local NGOs.',
@@ -77,19 +110,79 @@ function ruleReply(message: string, projects: ProjectContext[]): BixuReply {
           'Small-business stockout predictor: flag recurring stock gaps using a shop’s own historical records.',
         ];
     takeaways = ideas;
-  } else if (/pitch|demo|presentation|judge|questions/.test(q)) {
-    answer = 'Use a short, evidence-led demo: problem → user → working flow → measurable result → limitations. Rehearse the demo on a clean account and prepare a fallback recording.';
-    takeaways = ['Open with the user pain, not the technology stack.', 'Show one end-to-end workflow in under 90 seconds.', 'State what is implemented versus mocked or planned.', 'Prepare answers about data sources, privacy, cost, failure modes and competitors.'];
-  } else if (/roadmap|mvp|build|architecture|tech stack/.test(q)) {
-    answer = 'Scope the MVP around one end-to-end user journey. Build the data contract and failure states before polishing secondary features.';
-    takeaways = ['Define one target user and one measurable job-to-be-done.', 'Ship the smallest working vertical slice first.', 'Use deterministic logic for validation, permissions and scoring.', 'Use AI only for language tasks, with structured output and human confirmation.', 'Add logs, rate limits, privacy controls and a demo fallback.'];
+  } else if (/\b(pitch|demo|presentation|judge|questions)\b/.test(q)) {
+    answer = hinglish
+      ? 'Demo ko short aur evidence-led rakho: problem → user → working flow → measurable result → limitations. Clean account par rehearse karo aur backup recording ready rakho.'
+      : hindi
+        ? 'Demo छोटा और evidence-led रखें: समस्या → user → working flow → measurable result → सीमाएं। Clean account पर rehearse करें और backup recording रखें।'
+        : 'Use a short, evidence-led demo: problem → user → working flow → measurable result → limitations. Rehearse the demo on a clean account and prepare a fallback recording.';
+    takeaways = hinglish ? [
+      'Technology stack se pehle user ki problem dikhao.',
+      'Ek end-to-end workflow 90 seconds ke andar demo karo.',
+      'Clearly batao kya implemented hai aur kya mockup/planned hai.',
+      'Data sources, privacy, cost aur failure modes ke answers ready rakho.',
+    ] : hindi ? [
+      'Technology stack से पहले user की समस्या दिखाएं.',
+      'एक end-to-end workflow 90 seconds के अंदर demo करें.',
+      'बताएं कि क्या implemented है और क्या केवल mockup/planned है.',
+      'Data sources, privacy, cost और failure modes के जवाब तैयार रखें.',
+    ] : [
+      'Open with the user pain, not the technology stack.',
+      'Show one end-to-end workflow in under 90 seconds.',
+      'State what is implemented versus mocked or planned.',
+      'Prepare answers about data sources, privacy, cost, failure modes and competitors.',
+    ];
+  } else if (/\b(roadmap|mvp|build|architecture|tech stack|plan)\b/.test(q)) {
+    answer = hinglish
+      ? 'MVP ko ek end-to-end user journey tak limit rakho. Pehle data contract aur failure states banao, secondary features baad mein.'
+      : hindi
+        ? 'MVP को एक end-to-end user journey तक सीमित रखें। पहले data contract और failure states बनाएं, बाकी features बाद में।'
+        : 'Scope the MVP around one end-to-end user journey. Build the data contract and failure states before polishing secondary features.';
+    takeaways = hinglish ? [
+      'Ek target user aur measurable job-to-be-done define karo.',
+      'Sabse chhota working vertical slice pehle ship karo.',
+      'Validation, permissions aur scoring deterministic rakho.',
+      'AI ko language tasks tak rakho; risky actions par human confirmation lo.',
+      'Logs, rate limits, privacy controls aur demo fallback add karo.',
+    ] : hindi ? [
+      'एक target user और measurable job-to-be-done तय करें.',
+      'सबसे छोटा working vertical slice पहले बनाएं.',
+      'Validation, permissions और scoring deterministic रखें.',
+      'AI को language tasks तक रखें; risky actions पर human confirmation लें.',
+      'Logs, rate limits, privacy controls और demo fallback जोड़ें.',
+    ] : [
+      'Define one target user and one measurable job-to-be-done.',
+      'Ship the smallest working vertical slice first.',
+      'Use deterministic logic for validation, permissions and scoring.',
+      'Use AI only for language tasks, with structured output and human confirmation.',
+      'Add logs, rate limits, privacy controls and a demo fallback.',
+    ];
   } else {
-    answer = 'I can help with hackathon ideation, project validation, MVP planning, PPTs, pitches, demos, judge preparation, UI/UX and product strategy. I do not have enough indexed evidence to make a factual claim about a specific event or winner yet.';
-    takeaways = ['Tell me the event theme, time limit and judging rubric.', 'Share your target user and the problem you want to solve.', 'Tell me what is already working and what is still a mockup.', 'I will separate verified project evidence from general recommendations.'];
+    answer = hinglish
+      ? 'Main hackathon ideation, project validation, MVP planning, PPT, pitch, demo, judge preparation, UI/UX aur product strategy mein help kar sakta hoon. Kisi specific event ya winner par factual claim karne ke liye mere paas abhi enough verified evidence nahi hai.'
+      : hindi
+        ? 'मैं hackathon ideation, project validation, MVP planning, PPT, pitch, demo, judge preparation, UI/UX और product strategy में मदद कर सकता हूँ। किसी specific event या winner पर factual claim करने के लिए अभी पर्याप्त verified evidence नहीं है।'
+        : 'I can help with hackathon ideation, project validation, MVP planning, PPTs, pitches, demos, judge preparation, UI/UX and product strategy. I do not have enough indexed evidence to make a factual claim about a specific event or winner yet.';
+    takeaways = hinglish ? [
+      'Event theme, time limit aur judging rubric share karo.',
+      'Target user aur problem batao.',
+      'Kya working hai aur kya abhi mockup hai, clearly batao.',
+      'Main verified project evidence aur general recommendations alag rakhunga.',
+    ] : hindi ? [
+      'Event theme, time limit और judging rubric बताएं.',
+      'Target user और समस्या बताएं.',
+      'क्या working है और क्या mockup है, साफ बताएं.',
+      'मैं verified evidence और general recommendations अलग रखूंगा.',
+    ] : [
+      'Tell me the event theme, time limit and judging rubric.',
+      'Share your target user and the problem you want to solve.',
+      'Tell me what is already working and what is still a mockup.',
+      'I will separate verified project evidence from general recommendations.',
+    ];
   }
   const sources = projects.slice(0, 4).map((p) => ({
     title: p.title,
-    reason: p.isDemo ? 'Fictional bundled example; useful only as a format reference, not as a real winner.' : `Indexed ${p.domain} project record from ${p.event} (${p.year}).`,
+    reason: p.isDemo ? 'Fictional bundled example; useful only as a format reference, not as a real winner.' : 'Indexed ' + p.domain + ' project record from ' + p.event + ' (' + p.year + ').',
   }));
   return { answer, takeaways, sources, followUps };
 }
@@ -139,7 +232,10 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
         'SELECT auto_memory_enabled FROM bixu_preferences WHERE user_id=$1', [uid]);
       return { history: history.reverse(), memories, autoMemoryEnabled: Boolean(preferences?.auto_memory_enabled) };
     });
-    const terms = input.message.split(/\s+/).filter((x) => x.length > 2).slice(0, 8).join(' ');
+    const task = detectBixuTask(input.message, thread.history);
+    const language = detectBixuLanguage(input.message);
+    const searchSource = expandBixuSearchText(input.message, thread.history);
+    const terms = searchSource.split(/\s+/).filter((x) => x.length > 2).slice(0, 8).join(' ');
     const projects = await db.q<ProjectContext>(
       `SELECT p.title,e.name event,p.year,p.achievement,p.domain,p.problem,p.features,p.tech,p.is_demo "isDemo",p.source_url "sourceUrl"
        FROM projects p JOIN hackathon_events e ON e.id=p.event_id
@@ -147,11 +243,10 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
           OR p.title ILIKE '%'||$1||'%'
        ORDER BY p.is_demo ASC,p.year DESC LIMIT 8`, [terms || input.message]);
     const bixuInput = {
-      message: input.message, history: thread.history, projects,
-      memories: thread.memories.map((m) => `${m.title}: ${m.summary}`),
+      message: input.message, history: thread.history, projects, language,
+      memories: thread.memories.map((m) => m.title + ': ' + m.summary),
       autoMemoryEnabled: thread.autoMemoryEnabled,
     };
-    const task = detectBixuTask(input.message);
     const route = routeForBixuTask(task, config.nvidiaDemoEnabled && Boolean(config.nvidiaKey));
     const hasProviderKey = (provider: 'gemini' | BixuCompatibleProvider): boolean => {
       if (provider === 'gemini') return Boolean(config.geminiKey);
@@ -184,7 +279,7 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
     }
 
     if (!reply) {
-      reply = ruleReply(input.message, projects);
+      reply = ruleReply(input.message, projects, language);
       mode = 'rules';
       notice = configuredSteps.length
         ? 'Configured AI route steps were unavailable. This answer uses built-in guidance and retrieved records instead.'
@@ -218,7 +313,7 @@ export function bixuRouter(db: Db, auth: RequestHandler) {
       await q('UPDATE bixu_threads SET updated_at=now() WHERE id=$1', [threadId]);
       return { userId, assistantId };
     });
-    res.json({ threadId, ...reply, mode, task, notice, model, messageIds: stored });
+    res.json({ threadId, ...reply, mode, task, language, notice, model, messageIds: stored });
   });
 
   r.get('/memory', async (req, res) => {
