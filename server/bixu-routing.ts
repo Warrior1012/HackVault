@@ -103,7 +103,7 @@ export function detectBixuLanguage(message: string): BixuLanguage {
   if (devanagariCount > 0) {
     return markerCount > 0 && latinCount > devanagariCount ? 'hinglish' : 'hindi';
   }
-  if (markerCount >= 2 || words.some((word) => /^(mujhe|mereko|btao|batao|samjhao|banao|kaise|kyun|nahi|chahiye)$/.test(word))) {
+  if (markerCount >= 2 || words.some((word) => /^(mujhe|mereko|btao|batao|samjhao|banao|kaise|kyun|nahi|chahiye|bhai|yaar|acha|achha)$/.test(word))) {
     return 'hinglish';
   }
   return 'english';
@@ -172,12 +172,12 @@ function detectDevanagariTask(message: string): BixuTask {
   if (/(घंटे|घंटा|मिनट|डेडलाइन|समय).*(प्लान|योजना|काम बांट|एमवीपी)|(प्लान|योजना).*(घंटे|मिनट|डेडलाइन)/.test(text)) return 'sprint_planning';
   if (/पिच|जज|निर्णायक|सवाल|प्रश्न|रिहर्सल|डेमो/.test(text)) return 'pitch_coaching';
   if (/आइडिया|विचार|सुझाव|क्या बनाऊं|क्या बनाना चाहिए/.test(text)) return 'brainstorming';
-  if (/^(नमस्ते|नमस्कार|धन्यवाद|शुक्रिया|ठीक है)[।.!?,\\s]*$/.test(text)) return 'casual_chat';
+  if (/^(नमस्ते|नमस्कार|धन्यवाद|शुक्रिया|ठीक है)[।.!?,\s]*$/.test(text)) return 'casual_chat';
   return 'general';
 }
 
 function isContextualFollowUp(text: string): boolean {
-  return text.length <= 180 && /^(and|also|more|continue|same|this|that|it|these|those|isko|iss|ye|aur|ab|haan|han|yes|ok|okay|thoda|shorter|longer|detail|explain|elaborate|rewrite|improve|expand|change|add|remove|make it|what about|then|next|bhi)\b/.test(text);
+  return text.length <= 180 && /^(and|also|more|continue|same|this|that|it|these|those|isko|iss|ye|aur|ab|haan|han|yes|ok|okay|thoda|short|shorter|shorten|longer|detail|explain|elaborate|rewrite|improve|expand|change|add|remove|make it|what about|then|next|bhi)\b/.test(text);
 }
 
 /** Uses recent user context for short follow-ups such as "isko short kar do" or "aur detail?". */
