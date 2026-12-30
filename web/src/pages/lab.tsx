@@ -7,7 +7,7 @@ import { BixuPresentationStudio } from '../bixu-presentation';
 import type { Idea, Report } from '../../../shared/types';
 
 type Source = { title: string; reason: string };
-type ChatMessage = { role: 'user' | 'assistant'; content: string; takeaways?: string[]; sources?: Source[]; followUps?: string[]; mode?: string; model?: string; task?: string; notice?: string };
+type ChatMessage = { role: 'user' | 'assistant'; content: string; takeaways?: string[]; sources?: Source[]; followUps?: string[]; mode?: string; model?: string; task?: string; language?: 'english' | 'hinglish' | 'hindi'; notice?: string };
 type ThreadMessage = { id: string; role: 'user' | 'assistant'; content: string; sources: Source[]; createdAt: string };
 type Memory = { id: string; title: string; summary: string; createdAt: string };
 type Extracted = {
@@ -72,11 +72,11 @@ export function IdeaLab() {
     setMessages((old) => [...old, { role: 'user', content: message }]);
     setBusy(true);
     try {
-      const reply = await request<{ threadId: string; answer: string; takeaways: string[]; sources: Source[]; followUps: string[]; mode: string; model: string; task: string; notice?: string }>(
+      const reply = await request<{ threadId: string; answer: string; takeaways: string[]; sources: Source[]; followUps: string[]; mode: string; model: string; task: string; language: 'english' | 'hinglish' | 'hindi'; notice?: string }>(
         'POST', '/bixu/chat', { threadId, message });
       setThreadId(reply.threadId);
-      setMessages((old) => [...old, { role: 'assistant', content: reply.answer, takeaways: reply.takeaways, sources: reply.sources, followUps: reply.followUps, mode: reply.mode, model: reply.model, task: reply.task, notice: reply.notice }]);
-      if (autoSpeak) speak([reply.answer, ...(reply.takeaways ?? [])].join('. '));
+      setMessages((old) => [...old, { role: 'assistant', content: reply.answer, takeaways: reply.takeaways, sources: reply.sources, followUps: reply.followUps, mode: reply.mode, model: reply.model, task: reply.task, language: reply.language, notice: reply.notice }]);
+      if (autoSpeak) speak([reply.answer, ...(reply.takeaways ?? [])].join('. '), reply.language === 'hindi' ? 'hi-IN' : 'en-IN');
     } catch (e: any) {
       setError(e.message);
       setMessages((old) => [...old, { role: 'assistant', content: 'I could not complete that reply. Your message was not used to update any model weights. Please retry.' }]);
@@ -146,15 +146,15 @@ export function IdeaLab() {
     setSpeaking(false);
   }
 
-  function speak(value: string) {
+  function speak(value: string, preferredLanguage: 'en-IN' | 'hi-IN' = voiceLanguage) {
     if (!('speechSynthesis' in window)) { setError('Speech playback is not supported in this browser.'); return; }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(value);
-    utterance.lang = voiceLanguage;
+    utterance.lang = preferredLanguage;
     utterance.rate = 0.98;
     const voices = window.speechSynthesis.getVoices();
-    const preferred = voices.find((voice) => voice.lang.toLowerCase() === voiceLanguage.toLowerCase())
-      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith(voiceLanguage.slice(0, 2)));
+    const preferred = voices.find((voice) => voice.lang.toLowerCase() === preferredLanguage.toLowerCase())
+      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith(preferredLanguage.slice(0, 2)));
     if (preferred) utterance.voice = preferred;
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
@@ -221,7 +221,7 @@ export function IdeaLab() {
                 {!!m.takeaways?.length && <ul className="mt-3 space-y-2 border-t border-line pt-3 text-sm">{m.takeaways.map((x,j)=><li key={j} className="flex gap-2"><span className="text-sky-300">•</span><span>{x}</span></li>)}</ul>}
                 {m.notice && <p className="mt-3 border-t border-line pt-3 text-xs text-amber-200">{m.notice}</p>}
                 {!!m.sources?.length && <div className="mt-3 border-t border-line pt-3"><p className="eyebrow mb-2">Retrieved project context</p>{m.sources.map((s)=><div key={s.title} className="mb-2 text-xs"><b>{s.title}</b><p className="mt-0.5 text-mist">{s.reason}</p></div>)}</div>}
-                {m.role==='assistant' && <div className="mt-3 flex flex-wrap items-center gap-2"><button className="text-xs text-sky-300 hover:underline" onClick={()=>speak([m.content,...(m.takeaways??[])].join('. '))}>Read aloud</button><span className="text-[10px] text-mist">{m.task ? m.task.replace(/_/g, ' ') + ' · ' : ''}{m.mode==='gemini' ? `Gemini · ${m.model ?? 'backup model'}` : m.mode==='groq' ? `Groq · ${m.model ?? 'backup model'}` : m.mode==='openrouter' ? `OpenRouter · ${m.model ?? 'backup model'}` : m.mode==='nvidia' ? `NVIDIA demo · ${m.model ?? 'Nemotron'}` : m.mode==='rules' ? 'Rules fallback' : 'Saved reply'}</span></div>}
+                {m.role==='assistant' && <div className="mt-3 flex flex-wrap items-center gap-2"><button className="text-xs text-sky-300 hover:underline" onClick={()=>speak([m.content,...(m.takeaways??[])].join('. '), m.language === 'hindi' ? 'hi-IN' : m.language ? 'en-IN' : voiceLanguage)}>Read aloud</button><span className="text-[10px] text-mist">{m.task ? m.task.replace(/_/g, ' ') + ' · ' : ''}{m.mode==='gemini' ? `Gemini · ${m.model ?? 'backup model'}` : m.mode==='groq' ? `Groq · ${m.model ?? 'backup model'}` : m.mode==='openrouter' ? `OpenRouter · ${m.model ?? 'backup model'}` : m.mode==='nvidia' ? `NVIDIA demo · ${m.model ?? 'Nemotron'}` : m.mode==='rules' ? 'Rules fallback' : 'Saved reply'}</span></div>}
                 {!!m.followUps?.length && <div className="mt-3 flex flex-wrap gap-2">{m.followUps.map((x)=><button key={x} className="chip cursor-pointer hover:border-sky-400/50" onClick={()=>send(x)}>{x}</button>)}</div>}
               </article>
               {m.role==='user' && <div className="grid size-9 shrink-0 place-items-center rounded-full bg-slate-700 text-xs font-bold">YOU</div>}
@@ -246,11 +246,12 @@ export function IdeaLab() {
               <button className="btn btn-primary" disabled={busy||!text.trim()}>Send</button>
             </div>
             {interimTranscript && <p className="mt-2 text-xs text-sky-300" role="status">Listening: {interimTranscript}</p>}
+            <p className="mt-2 text-xs text-sky-300">No fixed commands needed. Type naturally in English, Hindi or Hinglish (Roman Hindi); Bixu will infer what you mean.</p>
             <p className="mt-2 text-[10px] text-mist">Voice input and playback use your browser and device speech services. Speech recognition may be processed by your browser provider; avoid dictating passwords or sensitive information. Chat messages expire after 24 hours.</p>
           </form>
         </div>
         <aside className="space-y-3">
-          <div className="panel p-4"><div className="flex items-center gap-3"><BixuAvatar/><div><p className="font-semibold">Bixu</p><p className="text-xs text-mist">Your build partner</p></div></div><p className="mt-3 text-xs leading-6 text-mist">Practical answers for hackathons, ideathons and productathons. Ask for examples, then adapt them to your own brief.</p></div>
+          <div className="panel p-4"><div className="flex items-center gap-3"><BixuAvatar/><div><p className="font-semibold">Bixu</p><p className="text-xs text-mist">Your build partner</p></div></div><p className="mt-3 text-xs leading-6 text-mist">Practical answers for hackathons, ideathons and productathons. Chat naturally in English, Hindi or Hinglish; no command syntax to memorise.</p></div>
           <div className="panel p-4"><h3 className="mb-3 text-sm font-semibold">Try asking</h3><div className="space-y-2">{['Give me 5 ideas for a climate hackathon','Make an 8-slide PPT outline for my project','What questions will judges ask?','Plan a 24-hour MVP with priorities','Help me write a 60-second pitch'].map((x)=><button key={x} className="block w-full rounded-lg border border-line p-2.5 text-left text-xs text-mist hover:border-sky-400/40 hover:text-white" onClick={()=>send(x)}>{x}</button>)}</div></div>
           <div className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-xs leading-5 text-mist"><b className="text-amber-200">Evidence matters.</b><p className="mt-1">Indexed demo projects are labelled fictional. Bixu cannot verify a live event or guarantee an idea will win.</p></div>
         </aside>
