@@ -57,3 +57,10 @@ test('short follow-ups inherit the previous task and search context',()=>{
   assert.match(search,/climate/);
   assert.match(search,/hackathon/);
 });
+
+
+test('common Hindi-script task phrases are recognized too',()=>{
+  assert.equal(detectBixuTask('मुझे पाँच आइडिया बताओ'),'brainstorming');
+  assert.equal(detectBixuTask('मेरे आइडिया की कमियां बताओ'),'deep_reasoning');
+  assert.equal(detectBixuTask('मेरी PPT बना दो'),'pdf_content');
+});
